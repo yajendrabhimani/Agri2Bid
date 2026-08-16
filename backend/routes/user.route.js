@@ -1,9 +1,9 @@
 import express from 'express'
-import { loginUser } from '../controller/user.controller.js';
+import { loginUser, registerUser } from '../controller/user.controller.js';
 
 const userRoute = express.Router();
 
-// userRoute.post('/', registerUser)
+userRoute.post('/register', registerUser)
 
 userRoute.post('/login', loginUser)
 
