@@ -11,6 +11,7 @@ const userRoute = express.Router();
 userRoute.post("/register", registerUser);
 
 userRoute.post("/login", loginUser);
+
 userRoute.get("/", checkToken, getUser);
 
 export { userRoute };
