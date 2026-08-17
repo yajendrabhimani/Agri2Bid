@@ -1,10 +1,16 @@
-import express from 'express'
-import { loginUser, registerUser } from '../controller/user.controller.js';
+import express from "express";
+import {
+  getUser,
+  loginUser,
+  registerUser,
+} from "../controller/user.controller.js";
+import { checkToken } from "../middleware/user.auth.js";
 
 const userRoute = express.Router();
 
-userRoute.post('/register', registerUser)
+userRoute.post("/register", registerUser);
 
-userRoute.post('/login', loginUser)
+userRoute.post("/login", loginUser);
+userRoute.get("/", checkToken, getUser);
 
-export { userRoute } 
+export { userRoute };
