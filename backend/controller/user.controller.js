@@ -3,6 +3,7 @@ import { User } from "../models/user.js";
 import { userLoginZodSchema } from "../zodValidation/user.zod.js";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
+import { jwtToken } from "../services/jwt.token.js";
 // import { jwtToken } from "../services/jwt.token.js";
 
 // import { success } from 'zod'
@@ -18,9 +19,9 @@ export const registerUser = async (req, res) => {
     if (checkUser) {
       return res.status(400).json({
         success: false,
-        message: "User already exists",
-      });
-    }
+        message: "User already exists"
+      })
+    };
 
     console.log("try is running");
     const salt = 10;
@@ -62,35 +63,32 @@ export const loginUser = async (req, res) => {
       });
     }
 
-    const sec = process.env.JWT_ACCESS_TOKEN_TIME;
-    console.log("hii", sec.toString());
-    console.log(user._id);
 
-    // const accessToken = jwtToken(
-    //   user._id,
-    //   process.env.JWT_SECRET,
-    //   // sec.toString(),
-    // );
-
-    console.log("user is: ", user._id);
-    const token = jwt.sign(
-      // "header" of token
-      { userId: user._id },
-
-      // "payload" of token
+    const accessToken = jwtToken(
+      user._id,
       process.env.JWT_SECRET,
-
-      // "expiry time" for the token
-      {
-        expiresIn: "60",
-      },
+      Number(process.env.JWT_ACCESS_TOKEN_TIME),
     );
 
+    // const token = jwt.sign(
+    //   // "header" of token
+    //   { userId: user._id },
+
+    //   // "payload" of token
+    //   process.env.JWT_SECRET,
+
+    //   // "expiry time" for the token
+    //   {
+    //     expiresIn: '1m'
+    //   },
+    // );
+
     return res.status(201).json({
-      token,
+      accessToken,
     });
   } catch (error) {
     return res.status(500).json({
+      success: false,
       message: "Login error",
     });
   }
