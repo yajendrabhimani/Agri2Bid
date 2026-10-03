@@ -1,5 +1,4 @@
 import jwt from "jsonwebtoken";
-import { json } from "zod";
 
 export const checkToken = (req, res, next) => {
   try {
@@ -14,16 +13,20 @@ export const checkToken = (req, res, next) => {
       });
     }
 
+    console.log("decoded started")
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
     console.log(decoded);
 
     req.user = decoded;
 
     next();
-  } catch (error) {
-    return res.status(500).json({
+  }
+  catch (error) {
+
+    return res.status(401).json({
       success: false,
-      error: error.message,
+      error: "token expired",
       stack: error.stack,
     });
   }

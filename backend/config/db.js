@@ -7,7 +7,7 @@ const connectDB = async () => {
 
     }
     catch (error) {
-        console.log("database is not connected!", error)
+        console.log("database is not connected!", error)    
     }
 }
 

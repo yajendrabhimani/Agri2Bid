@@ -11,7 +11,7 @@ export function jwtToken(header, secretKey, expiryTime) {
 
     // "expiry time" for the token
     {
-      expiresIn: "30d",
+      expiresIn: expiryTime,
     },
   );
 
