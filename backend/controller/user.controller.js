@@ -3,7 +3,7 @@ import { User } from "../models/user.js";
 import { userLoginZodSchema } from "../zodValidation/user.zod.js";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
-import { success } from "zod";
+// import { jwtToken } from "../services/jwt.token.js";
 
 // import { success } from 'zod'
 
@@ -18,9 +18,9 @@ export const registerUser = async (req, res) => {
     if (checkUser) {
       return res.status(400).json({
         success: false,
-        message: "User already exists"
-      })
-    };
+        message: "User already exists",
+      });
+    }
 
     console.log("try is running");
     const salt = 10;
@@ -36,8 +36,7 @@ export const registerUser = async (req, res) => {
       success: true,
       user,
     });
-  }
-  catch (error) {
+  } catch (error) {
     return res.status(500).json({
       success: false,
       message: "Registration error",
@@ -51,17 +50,29 @@ export const loginUser = async (req, res) => {
   try {
     const user = await User.findOne({ email: email });
 
-    if (!user) return res.status(400).json({ message: "Invalid credentials" });
+    if (!user) {
+      return res.status(400).json({ message: "Invalid credentials" });
+    }
 
     const isMatch = await bcrypt.compare(password, user.password);
 
     if (!isMatch) {
       return res.status(400).json({
-        message: "Invalid credentials"
+        message: "Invalid credentials",
       });
     }
 
-    // creating simple token
+    const sec = process.env.JWT_ACCESS_TOKEN_TIME;
+    console.log("hii", sec.toString());
+    console.log(user._id);
+
+    // const accessToken = jwtToken(
+    //   user._id,
+    //   process.env.JWT_SECRET,
+    //   // sec.toString(),
+    // );
+
+    console.log("user is: ", user._id);
     const token = jwt.sign(
       // "header" of token
       { userId: user._id },
@@ -71,26 +82,23 @@ export const loginUser = async (req, res) => {
 
       // "expiry time" for the token
       {
-        expiresIn: "1h",
-      }
+        expiresIn: "60",
+      },
     );
 
     return res.status(201).json({
-      token
+      token,
     });
-  }
-  catch (error) {
+  } catch (error) {
     return res.status(500).json({
-      message: "Login error"
+      message: "Login error",
     });
   }
-
 };
 
 export const getUser = async (req, res) => {
-  
   const users = await User.find();
-  
+
   return res.status(201).json({
     success: true,
     users,

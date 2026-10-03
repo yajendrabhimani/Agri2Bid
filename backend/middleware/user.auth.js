@@ -4,6 +4,7 @@ import { json } from "zod";
 export const checkToken = (req, res, next) => {
   try {
     // getting token
+    console.log("token in check token is: ", req.headers.authorization);
     const token = req.headers.authorization;
 
     if (!token) {
@@ -19,8 +20,7 @@ export const checkToken = (req, res, next) => {
     req.user = decoded;
 
     next();
-  } 
-  catch (error) {
+  } catch (error) {
     return res.status(500).json({
       success: false,
       error: error.message,
