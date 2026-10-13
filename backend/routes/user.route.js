@@ -1,5 +1,6 @@
 import express from "express";
 import {
+  accessRefreshToken,
   getUser,
   loginUser,
   registerUser,
@@ -13,5 +14,7 @@ userRoute.post("/register", registerUser);
 userRoute.post("/login-user", loginUser);
 
 userRoute.get("/", checkToken, getUser);
+
+userRoute.post("/access-refresh-token", checkToken, accessRefreshToken);
 
 export { userRoute };

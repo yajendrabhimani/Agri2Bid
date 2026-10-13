@@ -60,15 +60,23 @@ export const loginUser = async (req, res) => {
     if (!isMatch) {
       return res.status(400).json({
         message: "Invalid credentials",
+        error: error.message
       });
-    }
-
+    } 
 
     const accessToken = jwtToken(
       user._id,
-      process.env.JWT_SECRET,
+      process.env.JWT_ACCESS_SECRET,
       Number(process.env.JWT_ACCESS_TOKEN_TIME),
     );
+
+    const refreshToken = jwtToken(
+      user._id,
+      process.env.JWT_REFRESH_SECRET,
+      Number(process.env.JWT_ACCESS_TOKEN_TIME),
+
+    );
+
 
     // const token = jwt.sign(
     //   // "header" of token
@@ -85,7 +93,11 @@ export const loginUser = async (req, res) => {
 
     return res.status(201).json({
       accessToken,
+      refreshToken,
     });
+    
+
+
   } catch (error) {
     return res.status(500).json({
       success: false,
@@ -101,4 +113,17 @@ export const getUser = async (req, res) => {
     success: true,
     users,
   });
+};
+
+export const accessRefreshToken = async (req,res) =>{
+  const { refreshToken } = req.body;
+  console.log("refreshToken",refreshToken)
+
+  
+
+  return res.status(201).json({
+    success: true,
+    refreshToken,
+  });
+
 };
