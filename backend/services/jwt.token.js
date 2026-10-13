@@ -1,16 +1,19 @@
 // creating simple token
-import jwt from "jsonwebtoken";
+import jwt from 'jsonwebtoken'
 
 export function jwtToken(header, secretKey, expiryTime) {
-  console.log("token is runnning.......", header, secretKey, expiryTime);
+
+  console.log("hi")
   const token = jwt.sign(
     // "header" of token
     { userId: header },
 
+
     // "payload" of token
     secretKey,
 
-    // "expiry time" for the token  
+
+    // "expiry time" for the token
     {
       expiresIn: expiryTime,
     },
@@ -19,4 +22,5 @@ export function jwtToken(header, secretKey, expiryTime) {
   console.log("toke: ", token);
 
   return token;
+
 }
