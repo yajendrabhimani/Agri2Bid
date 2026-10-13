@@ -44,52 +44,47 @@ export const registerUser = async (req, res) => {
     });
   }
 };
-
 export const loginUser = async (req, res) => {
   const { email, password } = req.body;
-
+  
   try {
     const user = await User.findOne({ email: email });
-
+    
     if (!user) {
       return res.status(400).json({ message: "Invalid credentials" });
     }
-
+    
     const isMatch = await bcrypt.compare(password, user.password);
-
+    
     if (!isMatch) {
       return res.status(400).json({
         message: "Invalid credentials",
       });
     }
-
-
+    
+    
     const accessToken = jwtToken(
       user._id,
-      process.env.JWT_SECRET,
+      process.env.JWT_ACCESS_SECRET,
       Number(process.env.JWT_ACCESS_TOKEN_TIME),
     );
 
-    // const token = jwt.sign(
-    //   // "header" of token
-    //   { userId: user._id },
-
-    //   // "payload" of token
-    //   process.env.JWT_SECRET,
-
-    //   // "expiry time" for the token
-    //   {
-    //     expiresIn: '1m'
-    //   },
-    // );
-
+    const refreshToken = jwtToken(
+      user._id,
+      process.env.JWT_REFRESH_SECRET,
+      Number(process.env.JWT_REFRESH_TOKEN_TIME),
+    );
+    
     return res.status(201).json({
       accessToken,
+      refreshToken
     });
   } catch (error) {
     return res.status(500).json({
       success: false,
       message: "Login error",
+      error: error.message,
+      stack: error.stack
     });
   }
 };
@@ -102,3 +97,37 @@ export const getUser = async (req, res) => {
     users,
   });
 };
+
+export const refreshAccessToken = async (req, res) => {
+  
+  try {
+    // gettting the refresh token
+    const { refreshToken } = req.body
+    
+    if (!refreshToken) {
+      return res.status(400).json({
+        success: false,
+        error: "token not present"
+      })
+    }
+  
+    // verifying refreshToken
+    const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET)
+    console.log("refreshToken verification: ", decoded.userId)
+  
+    const newAccessToken = jwtToken(decoded.userId, process.env.JWT_ACCESS_SECRET, Number(process.env.JWT_ACCESS_TOKEN_TIME))
+  
+    return res.status(200).json({
+      success: true,
+      newAccessToken 
+    })
+  }
+  catch (error) {
+    return res.status(500).json({
+      success: false,
+      error: error.message,
+      stack: error.stack
+    })
+  }
+
+}

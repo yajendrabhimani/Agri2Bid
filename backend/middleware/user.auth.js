@@ -14,7 +14,7 @@ export const checkToken = (req, res, next) => {
     }
 
     console.log("decoded started")
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
 
     console.log(decoded);
 
