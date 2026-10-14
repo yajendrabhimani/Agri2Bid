@@ -1,24 +1,22 @@
-import { Routes, Route, BrowserRouter } from 'react-router-dom'
+import { Routes, Route, BrowserRouter, Navigate } from 'react-router-dom'
 import Login from './pages/Login'
-import Farmer from './pages/Farmer'
-
+import ProtectedRoute from './utils/ProtectedRoute.jsx'
+import CreateAuction from './pages/CreateAuction'
 
 export default function App() {
   return (
-    <>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={
-            <Login />
-          }
-          />
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={<Login />} />
 
-          <Route path="/farmer" element={
-            <Farmer />
-          }
-          />
-        </Routes>
-      </BrowserRouter>
-    </>
+        {/* All routes inside this route require authentication */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/farmer/create-auction" element={<CreateAuction />} />
+        </Route>
+
+        {/* Default route */}
+        <Route path="/" element={<Navigate to="/farmer/create-auction" replace />} />
+      </Routes>
+    </BrowserRouter>
   )
 }
