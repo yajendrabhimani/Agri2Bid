@@ -10,7 +10,7 @@ import { jwtToken } from "../services/jwt.token.js";
 
 export const registerUser = async (req, res) => {
   //getting users data from ,postman body
-  const { name, email, password } = req.body;
+  const { name, email, password, role } = req.body;
   console.log("details of users are: ", req.body);
 
   try {
@@ -30,13 +30,14 @@ export const registerUser = async (req, res) => {
     console.log("bycrioted");
 
     //creating user in database(mongodb)
-    const user = await User.create({ name, email, password: hashedPassword });
+    const user = await User.create({ name, email, password: hashedPassword, role })
     console.log("user created!!");
 
     return res.status(201).json({
       success: true,
       user,
     });
+    
   } catch (error) {
     return res.status(500).json({
       success: false,
@@ -44,6 +45,9 @@ export const registerUser = async (req, res) => {
     });
   }
 };
+
+
+
 export const loginUser = async (req, res) => {
   const { email, password } = req.body;
   
@@ -75,10 +79,24 @@ export const loginUser = async (req, res) => {
       Number(process.env.JWT_REFRESH_TOKEN_TIME),
     );
     
-    return res.status(201).json({
-      accessToken,
-      refreshToken
-    });
+    // return res.status(201).json({
+    //   accessToken,
+    //   refreshToken
+    // });
+
+return res.status(200).json({
+  success: true,
+  message: "Login successful",
+  accessToken,
+  refreshToken,
+  user: {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role
+  }
+});
+
   } catch (error) {
     return res.status(500).json({
       success: false,
