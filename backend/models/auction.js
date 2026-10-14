@@ -1,0 +1,64 @@
+import mongoose from "mongoose";
+import { number, string } from "zod";
+const auctionSchema = new mongoose.Schema(
+    {
+        farmer: {
+            type:mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            required: true
+            
+        },
+
+        cropName: {
+            type:String,
+            required: true,
+            trim: true,
+        },
+
+        category: {
+            type: String,
+            required: true,
+            enum: ["grains", "vegetable", "fruits", "Pulses", "Other"],
+        },
+
+        photos: {
+            type: [String],
+            required: true,
+            validate: {
+                validator: function (photos){
+                    return photos.length >= 3&& photos.length <= 5;
+                },
+                message: "upload between 3 and 5 photos",
+            },
+        },
+
+
+
+
+
+        quantity: {
+            type: Number,
+            required: true,
+            min: 0.01,
+        },
+
+        unit: {
+            type: String,
+            enum: ["kg", "quintal", "tonne"],
+            required: true,
+        },
+
+        startingPrice: {
+            type: Number,
+            required: true,
+            min: 0.01,
+        },
+
+        location:{
+            type: String,
+            required: true,
+        },
+    }
+)
+ 
+export const Auction = mongoose.model("Auction",auctionSchema);

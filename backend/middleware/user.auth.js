@@ -19,6 +19,7 @@ export const checkToken = (req, res, next) => {
     console.log(decoded);
 
     req.user = decoded;
+    // console.log("User Id", req.user.id);
 
     next();
   }
@@ -31,3 +32,9 @@ export const checkToken = (req, res, next) => {
     });
   }
 };
+
+// export const accessRefreshToken = (req,res,next) =>{
+//   try{
+//     const token = req.headers.authorization;  
+//   }
+// }
