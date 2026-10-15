@@ -3,14 +3,14 @@ import { number, string } from "zod";
 const auctionSchema = new mongoose.Schema(
     {
         farmer: {
-            type:mongoose.Schema.Types.ObjectId,
+            type: mongoose.Schema.Types.ObjectId,
             ref: "User",
             required: true
-            
+
         },
 
         cropName: {
-            type:String,
+            type: String,
             required: true,
             trim: true,
         },
@@ -25,8 +25,8 @@ const auctionSchema = new mongoose.Schema(
             type: [String],
             required: true,
             validate: {
-                validator: function (photos){
-                    return photos.length >= 3&& photos.length <= 5;
+                validator: function (photos) {
+                    return photos.length >= 3 && photos.length <= 5;
                 },
                 message: "upload between 3 and 5 photos",
             },
@@ -54,11 +54,36 @@ const auctionSchema = new mongoose.Schema(
             min: 0.01,
         },
 
-        location:{
+        location: {
             type: String,
             required: true,
         },
+
+        variety: {
+            type: String,
+            trim: true,
+        },
+
+        description: {
+            type: String,
+            required: true,
+        },
+
+        harvestDate: {
+            type: Date,
+        },
+
+        auctionEndTime: {
+            type: Date,
+            required: true,
+        },
+
+        status: {
+            type: String,
+            enum: ["active", "closed", "sold"],
+            default: "active",
+        },
     }
 )
- 
-export const Auction = mongoose.model("Auction",auctionSchema);
+
+export const Auction = mongoose.model("Auction", auctionSchema);
