@@ -1,4 +1,5 @@
 
+import { success } from "zod";
 import { Auction } from "../models/auction.js";
 import { createAuctionSchema } from "../zodValidation/auction.zod.js";
 
@@ -55,7 +56,7 @@ export const createAuction = async (req, res) => {
       photos,
     });
 
-   
+
 
 
 
@@ -72,6 +73,41 @@ export const createAuction = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to create crop listing",
+    });
+  }
+};
+
+
+
+export const getRunningAuctions = async (req, res) => {
+  try {
+
+    //get a current time
+    const currentTime = new Date();
+
+    // get data of running auctioin 
+    const auctions = await Auction.find({
+      status: "active",
+      auctionEndTime: { $gt: currentTime },
+    })
+
+      //get farmer info
+      .populate("farmer", "name")
+
+      // sorting auction according to end time
+      .sort({ auctionEndTime: 1 });
+
+    return res.status(200).json({
+      success: true,
+      count: auctions.length,
+      auctions,
+    });
+  } catch (error) {
+    console.error("Get running auctions error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch running auctions",
     });
   }
 };

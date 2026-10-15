@@ -1,7 +1,7 @@
-import { configDotenv } from 'dotenv'
+import "dotenv/config";
 import express from 'express'
 import { connectDB } from './config/db.js'
-import dotenv from "dotenv"
+
 import mongoose from 'mongoose'
 import { userRoute } from './routes/user.route.js'
 import { auctionRoute } from './routes/auction.route.js'
@@ -11,7 +11,7 @@ import cors from 'cors'
 const app = express()
 const port = 3000
 
-dotenv.config()
+
 
 connectDB()
 
@@ -19,7 +19,7 @@ app.use(express.json())
 app.use(cors())
 
 app.use('/user', userRoute)
-app.use('/auction',auctionRoute)
+app.use('/auction', auctionRoute)
 app.use("/uploads", express.static(path.resolve("uploads")));
 
 app.get('/', (req, res) => {
