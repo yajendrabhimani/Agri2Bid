@@ -8,10 +8,13 @@ import { useNavigate } from 'react-router-dom'
 
 import logo from '../assets/logo.png'
 import api from '@/api/axios'
+import { useAuth } from '@/context/AuthContext'
 
 const Login = () => {
 
   const navigate = useNavigate()
+
+  const { login } = useAuth()
 
   const [user, setUser] = useState({
     email: "",
@@ -31,7 +34,8 @@ const Login = () => {
       localStorage.setItem("accessToken", response.data.accessToken)
       localStorage.setItem("refreshToken", response.data.refreshToken)
 
-      navigate("/farmer")
+      login()
+      navigate("/farmer/create-auction")
     }
     catch (error) {
       console.log("error in login: ", error.response)
