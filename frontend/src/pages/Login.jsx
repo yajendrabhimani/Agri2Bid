@@ -22,14 +22,14 @@ const Login = () => {
   })
 
   const handleLogin = async (e) => {
-    
+
     // very important to have an preventDefault()
     // becuase it will protect us from uncommon behaviour of form submitting and console
     e.preventDefault()
-    
+
     try {
-      
-      const response = await api.post('/user/login-user', { email: user.email, password: user.password })
+
+      const response = await api.post('/user/login-user', { email: user.email.trim(), password: user.password })
 
       localStorage.setItem("accessToken", response.data.accessToken)
       localStorage.setItem("refreshToken", response.data.refreshToken)

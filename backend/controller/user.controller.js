@@ -37,7 +37,7 @@ export const registerUser = async (req, res) => {
       success: true,
       user,
     });
-    
+
   } catch (error) {
     return res.status(500).json({
       success: false,
@@ -50,23 +50,24 @@ export const registerUser = async (req, res) => {
 
 export const loginUser = async (req, res) => {
   const { email, password } = req.body;
-  
+
   try {
+
     const user = await User.findOne({ email: email });
-    
+
     if (!user) {
-      return res.status(400).json({ message: "Invalid credentials" });
+      return res.status(400).json({ message: "Invalid credentials running", error: error.message });
     }
-    
+
     const isMatch = await bcrypt.compare(password, user.password);
-    
+
     if (!isMatch) {
       return res.status(400).json({
         message: "Invalid credentials",
       });
     }
-    
-    
+
+
     const accessToken = jwtToken(
       user._id,
       process.env.JWT_ACCESS_SECRET,
@@ -78,24 +79,24 @@ export const loginUser = async (req, res) => {
       process.env.JWT_REFRESH_SECRET,
       Number(process.env.JWT_REFRESH_TOKEN_TIME),
     );
-    
+
     // return res.status(201).json({
     //   accessToken,
     //   refreshToken
     // });
 
-return res.status(200).json({
-  success: true,
-  message: "Login successful",
-  accessToken,
-  refreshToken,
-  user: {
-    id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role
-  }
-});
+    return res.status(200).json({
+      success: true,
+      message: "Login successful",
+      accessToken,
+      refreshToken,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role
+      }
+    });
 
   } catch (error) {
     return res.status(500).json({
@@ -117,27 +118,27 @@ export const getUser = async (req, res) => {
 };
 
 export const refreshAccessToken = async (req, res) => {
-  
+
   try {
     // gettting the refresh token
     const { refreshToken } = req.body
-    
+
     if (!refreshToken) {
       return res.status(400).json({
         success: false,
         error: "token not present"
       })
     }
-  
+
     // verifying refreshToken
     const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET)
     console.log("refreshToken verification: ", decoded.userId)
-  
+
     const newAccessToken = jwtToken(decoded.userId, process.env.JWT_ACCESS_SECRET, Number(process.env.JWT_ACCESS_TOKEN_TIME))
-  
+
     return res.status(200).json({
       success: true,
-      newAccessToken 
+      newAccessToken
     })
   }
   catch (error) {
