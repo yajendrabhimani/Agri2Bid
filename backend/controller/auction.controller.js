@@ -80,30 +80,67 @@ export const createAuction = async (req, res) => {
 
 
 
+// export const getRunningAuctions = async (req, res) => {
+//   try {
+
+//     //get a current time
+//     const currentTime = new Date();
+
+//     // get data of running auctioin 
+//     const auctions = await Auction.find({
+//       status: "active",
+//       auctionEndTime: { $gt: currentTime },
+//     })
+
+//       //get farmer info
+//       .populate("farmer", "name")
+
+//       // sorting auction according to end time
+//       .sort({ auctionEndTime: 1 });
+
+//     return res.status(200).json({
+//       success: true,
+//       count: auctions.length,
+//       auctions,
+//     });
+//   } catch (error) {
+//     console.error("Get running auctions error:", error);
+
+//     return res.status(500).json({
+//       success: false,
+//       message: "Failed to fetch running auctions",
+//     });
+//   }
+// };
+
+
+
 export const getRunningAuctions = async (req, res) => {
   try {
-
-    //get a current time
     const currentTime = new Date();
 
-    // get data of running auctioin 
-    const auctions = await Auction.find({
-      status: "active",
-      auctionEndTime: { $gt: currentTime },
-    })
+    const auctions = await Auction.find({ status: "active", auctionEndTime: { $gt: currentTime }, }).populate("farmer", "name").sort({ auctionEndTime: 1 });
 
-      //get farmer info
-      .populate("farmer", "name")
+    const auctionsWithHighestBid = await Promise.all(
+      auctions.map(async (auction) => {
 
-      // sorting auction according to end time
-      .sort({ auctionEndTime: 1 });
+        const highestBid = await Bid.findOne({ auction: auction._id, }).sort({ amount: -1 }).select("amount");
+
+        return {
+          ...auction.toObject(),
+          highestBid: highestBid ? highestBid.amount : null,
+        };
+
+      })
+    );
 
     return res.status(200).json({
       success: true,
-      count: auctions.length,
-      auctions,
+      count: auctionsWithHighestBid.length,
+      auctions: auctionsWithHighestBid,
     });
-  } catch (error) {
+  }
+  catch (error) {
     console.error("Get running auctions error:", error);
 
     return res.status(500).json({
@@ -112,6 +149,8 @@ export const getRunningAuctions = async (req, res) => {
     });
   }
 };
+
+
 
 
 export const placeBid = async (req, res) => {

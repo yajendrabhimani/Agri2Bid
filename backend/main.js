@@ -20,7 +20,7 @@ app.use(cors())
 
 app.use('/user', userRoute)
 app.use('/auction', auctionRoute)
-app.use("/uploads", express.static(path.resolve("uploads")));
+app.use("/uploads", express.static(process.env.UPLOAD_DIR));
 
 app.get('/', (req, res) => {
     res.send('Hello World from agri2bid!')

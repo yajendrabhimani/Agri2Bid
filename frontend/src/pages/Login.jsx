@@ -4,7 +4,7 @@ import { Button, Input } from '@base-ui/react'
 import { Eye, EyeOff } from 'lucide-react'
 import React from 'react'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import logo from '../assets/logo.png'
 import api from '@/api/axios'
@@ -33,9 +33,15 @@ const Login = () => {
 
       localStorage.setItem("accessToken", response.data.accessToken)
       localStorage.setItem("refreshToken", response.data.refreshToken)
+      localStorage.setItem("user", JSON.stringify(response.data.user));
 
       login()
-      navigate("/farmer/create-auction")
+      if (response.data.user.role === "farmer") {
+        navigate("/farmer/create-auction");
+      }
+      else if (response.data.user.role === "buyer") {
+        navigate("/auctions");
+      }
     }
     catch (error) {
       console.log("error in login: ", error.response)
@@ -124,6 +130,16 @@ const Login = () => {
             >
               Login
             </Button>
+
+            <p className="text-center text-xs text-slate-500">
+              Not Registered?{' '}
+              <Link
+                to="/register"
+                className="text-green-800 font-semibold hover:underline"
+              >
+                Register
+              </Link>
+            </p>
 
           </form>
         </CardContent>
