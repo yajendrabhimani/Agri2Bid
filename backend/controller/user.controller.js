@@ -54,14 +54,14 @@ export const loginUser = async (req, res) => {
   try {
 
     const user = await User.findOne({ email: email });
-    const { role } = req.body;
+    // const { role } = req.body;
 
-    if (user.role !== role) {
-      return res.status(403).json({
-        success: false,
-        message: "Selected role does not match your account",
-      });
-    }
+    // if (user.role !== role) {
+    //   return res.status(403).json({
+    //     success: false,
+    //     message: "Selected role does not match your account",
+    //   });
+    // } 
 
     if (!user) {
       return res.status(400).json({ message: "Invalid credentials running", error: error.message });
