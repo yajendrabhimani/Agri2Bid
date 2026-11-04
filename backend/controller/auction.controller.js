@@ -1,8 +1,7 @@
-
-import { success } from "zod";
 import { Auction } from "../models/auction.js";
 import { Bid } from "../models/bid.js";
 import { createAuctionSchema } from "../zodValidation/auction.zod.js";
+import { createError } from "../utils/error.js";
 
 export const createAuction = async (req, res) => {
   try {
@@ -15,11 +14,7 @@ export const createAuction = async (req, res) => {
     const result = createAuctionSchema.safeParse(req.body);
 
     if (!result.success) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid crop details",
-        errors: result.error.issues,
-      });
+      throw createError(400, "Invalid crop details");
     }
 
 
@@ -27,10 +22,7 @@ export const createAuction = async (req, res) => {
 
 
     if (!req.files || req.files.length < 3) {
-      return res.status(400).json({
-        success: false,
-        message: "Please upload at least 3 photos",
-      });
+      throw createError(400, "Please upload at least 3 photos");
     }
 
 
@@ -70,11 +62,7 @@ export const createAuction = async (req, res) => {
 
   } catch (error) {
     console.error("Create auction error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Failed to create crop listing",
-    });
+    throw error;
   }
 };
 
@@ -142,11 +130,8 @@ export const getRunningAuctions = async (req, res) => {
   }
   catch (error) {
     console.error("Get running auctions error:", error);
+    throw error;
 
-    return res.status(500).json({
-      success: false,
-      message: "Failed to fetch running auctions",
-    });
   }
 };
 
@@ -165,73 +150,86 @@ export const placeBid = async (req, res) => {
 
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a valid bid amount",
-      });
+      throw createError(400, "Please enter a valid bid amount");
     }
 
     // Find the auction
     const auction = await Auction.findById(auctionId);
 
     if (!auction) {
-      return res.status(404).json({
-        success: false,
-        message: "Auction not found",
-      });
+      throw createError(404, "Auction not found");
     }
+
+    console.log("Auction found:", auction._id);
+
 
     // Check whether the auction is still running
     if (
       auction.status !== "active" ||
       new Date(auction.auctionEndTime) <= new Date()
     ) {
-      return res.status(400).json({
-        success: false,
-        message: "This auction is no longer running",
-      });
+      throw createError(400, "This auction is no longer running");
     }
 
     // Find the highest existing bid
-    const highestBid = await Bid.findOne({
-      auction: auctionId,
-    }).sort({ amount: -1 });
+    const bidHistory = await Bid.findOne({ auction: auctionId });
 
+    const highestBid = bidHistory?.bids?.[0];
 
     // calculate new bid amount if bid exist 
     const minimumBid = highestBid
       ? highestBid.amount
       : auction.startingPrice;
 
+    console.log("Existing bid history:", bidHistory);
+
 
     // check new amount is gt or not
     if (amount <= minimumBid) {
-      return res.status(400).json({
-        success: false,
-        message: `Your bid must be greater than ${minimumBid}`,
-      });
+      throw createError(400, `Your bid must be greater than ${minimumBid}`);
     }
 
     // Save the new bid
-    const bid = await Bid.create({
-      auction: auctionId,
-      buyer: buyerId,
-      amount,
-    });
+    const updatedBidHistory = await Bid.findOneAndUpdate(
+      { auction: auctionId },
+      {
+        $push: {
+          bids: {
+            $each: [{
+              buyer: buyerId,
+              amount: amount,
+              createdAt: new Date(),
+            }],
+            $sort: { amount: -1 },
+            $slice: 5,
+          },
+        },
+      },
+      {
+
+        returnDocument: "after",
+        upsert: true,
+        runValidators: true,
+      }
+
+
+
+    );
+    console.log("Updated bid history:", updatedBidHistory);
 
     return res.status(201).json({
       success: true,
       message: "Bid placed successfully",
-      bid,
+      bidHistory: updatedBidHistory,
     });
   } catch (error) {
     console.error("Place bid error:", error);
 
-    return res.status(500).json({
-      success: false,
-      message: "Failed to place bid",
-      error: error.message,
-    });
+    if (error.name === "CastError") {
+      throw createError(400, "Invalid auction ID");
+    }
+
+    throw error;
   }
 };
 

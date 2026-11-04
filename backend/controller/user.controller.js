@@ -4,6 +4,7 @@ import { userLoginZodSchema } from "../zodValidation/user.zod.js";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { jwtToken } from "../services/jwt.token.js";
+import { createError } from "../utils/error.js";
 // import { jwtToken } from "../services/jwt.token.js";
 
 // import { success } from 'zod'
@@ -17,10 +18,7 @@ export const registerUser = async (req, res) => {
     const checkUser = await User.findOne({ email });
 
     if (checkUser) {
-      return res.status(400).json({
-        success: false,
-        message: "User already exists"
-      })
+      throw createError(409, "User already exists");
     };
 
     console.log("try is running");
@@ -39,10 +37,7 @@ export const registerUser = async (req, res) => {
     });
 
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Registration error",
-    });
+    throw error;
   }
 };
 
@@ -54,6 +49,8 @@ export const loginUser = async (req, res) => {
   try {
 
     const user = await User.findOne({ email: email });
+    console.log("User found:", Boolean(user));
+
     // const { role } = req.body;
 
     // if (user.role !== role) {
@@ -63,29 +60,36 @@ export const loginUser = async (req, res) => {
     //   });
     // } 
 
+
+
+
+    // if (!user) {
+    //   return res.status(400).json({ message: "Invalid credentials running", error: error.message });
+    // }
+
     if (!user) {
-      return res.status(400).json({ message: "Invalid credentials running", error: error.message });
+      throw createError(401, "Invalid email or user");
     }
 
     const isMatch = await bcrypt.compare(password, user.password);
 
+    console.log("Password matched:", isMatch);
+
     if (!isMatch) {
-      return res.status(400).json({
-        message: "Invalid credentials",
-      });
+      throw createError(401, "Invalid password");
     }
 
 
     const accessToken = jwtToken(
       user._id,
       process.env.JWT_ACCESS_SECRET,
-      Number(process.env.JWT_ACCESS_TOKEN_TIME),
+      process.env.JWT_ACCESS_TOKEN_TIME,
     );
 
     const refreshToken = jwtToken(
       user._id,
       process.env.JWT_REFRESH_SECRET,
-      Number(process.env.JWT_REFRESH_TOKEN_TIME),
+      process.env.JWT_REFRESH_TOKEN_TIME,
     );
 
     // return res.status(201).json({
@@ -107,12 +111,7 @@ export const loginUser = async (req, res) => {
     });
 
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Login error",
-      error: error.message,
-      stack: error.stack
-    });
+    throw error;
   }
 };
 
@@ -132,10 +131,7 @@ export const refreshAccessToken = async (req, res) => {
     const { refreshToken } = req.body
 
     if (!refreshToken) {
-      return res.status(400).json({
-        success: false,
-        error: "token not present"
-      })
+      throw createError(400, "Refresh token is required");
     }
 
     // verifying refreshToken
@@ -150,11 +146,11 @@ export const refreshAccessToken = async (req, res) => {
     })
   }
   catch (error) {
-    return res.status(500).json({
-      success: false,
-      error: error.message,
-      stack: error.stack
-    })
+    if (error.name === "JsonWebTokenError" || error.name === "TokenExpiredError" || error.name === "NotBeforeError") {
+      throw createError(401, "Refresh token is invalid or expired");
+    }
+
+    throw error;
   }
 
 }
