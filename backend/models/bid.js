@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 const bidSchema = new mongoose.Schema(
@@ -6,25 +7,33 @@ const bidSchema = new mongoose.Schema(
             type: mongoose.Schema.Types.ObjectId,
             ref: "Auction",
             required: true,
+            unique: true,
         },
 
-        buyer: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "User",
-            required: true,
-        },
+        bids: [
+            {
+                buyer: {
+                    type: mongoose.Schema.Types.ObjectId,
+                    ref: "User",
+                    required: true,
+                },
 
-        amount: {
-            type: Number,
-            required: true,
-            min: 0.01,
-        },
+                amount: {
+                    type: Number,
+                    required: true,
+                    min: 0.01,
+                },
+
+                createdAt: {
+                    type: Date,
+                    default: Date.now,
+                },
+            },
+        ],
     },
     {
         timestamps: true,
     }
 );
-
-bidSchema.index({ auction: 1, amount: -1 });
 
 export const Bid = mongoose.model("Bid", bidSchema);
