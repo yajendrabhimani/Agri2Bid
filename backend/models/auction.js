@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { number, string } from "zod";
+
 const auctionSchema = new mongoose.Schema(
     {
         farmer: {
@@ -18,7 +18,7 @@ const auctionSchema = new mongoose.Schema(
         category: {
             type: String,
             required: true,
-            enum: ["grains", "vegetable", "fruits", "Pulses", "Other"],
+            enum: ["grains", "vegetable", "fruits", "pulses", "Other"],
         },
 
         photos: {
@@ -83,7 +83,12 @@ const auctionSchema = new mongoose.Schema(
             enum: ["active", "closed", "sold"],
             default: "active",
         },
+    },
+
+    {
+        timestamps: true
     }
 )
+
 
 export const Auction = mongoose.model("Auction", auctionSchema);
