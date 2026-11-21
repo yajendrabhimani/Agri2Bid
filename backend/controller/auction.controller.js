@@ -234,3 +234,148 @@ export const placeBid = async (req, res) => {
 };
 
 
+export const searchAuctions = async (req, res) => {
+  const {
+    name,
+    category,
+    location,
+    minPrice,
+    maxPrice,
+    sortBy = "endingSoon",
+    page = 1,
+    limit = 10
+  } = req.query;
+
+  // page validation
+
+  const currentPage = Number(page);
+  const perPage = Number(limit);
+
+  if (
+    !Number.isInteger(currentPage) ||
+    !Number.isInteger(perPage) ||
+    currentPage < 1 ||
+    perPage < 1
+  ) {
+    throw createError(400, "Invalid pagination values");
+  }
+
+  const skip = (currentPage - 1) * perPage;
+
+  // price validation
+
+  const min = Number(minPrice);
+  const max = Number(maxPrice);
+
+  if (
+    (minPrice !== undefined && (!Number.isFinite(min) || min < 0)) ||
+    (maxPrice !== undefined && (!Number.isFinite(max) || max < 0))
+  ) {
+    throw createError(400, "Invalid price range");
+  }
+
+  if (minPrice !== undefined && maxPrice !== undefined && min > max) {
+    throw createError(400, "Minimum price cannot be greater than maximum price");
+  }
+
+
+  // Validate search name
+  if (name !== undefined && typeof name !== "string") {
+    throw createError(400, "Invalid crop name");
+  }
+
+  // validate category
+  if (category !== undefined && typeof category !== "string") {
+    throw createError(400, "Invalid category");
+  }
+
+  // build search filter
+  const filter = {
+    status: "active",
+    auctionEndTime: { $gt: new Date() },
+  };
+
+  // sorting data by price and time
+
+  let sortOption = {};
+
+  if (sortBy === "priceLow") {
+    sortOption = { startingPrice: 1 };
+  } else if (sortBy === "priceHigh") {
+    sortOption = { startingPrice: -1 };
+  } else if (sortBy === "endingSoon") {
+    sortOption = { auctionEndTime: 1 };
+  } else if (sortBy === "newest") {
+    sortOption = { createdAt: -1 };
+  } else {
+    throw createError(400, "Invalid sorting option");
+  }
+
+  // search by crop name
+  if (name) {
+    filter.cropName = {
+      $regex: name,
+      $options: "i",
+    };
+  }
+
+  // search by location
+  if (location) {
+    filter.location = {
+      $regex: location,
+      $options: "i",
+    };
+  }
+
+  // price filter
+
+  if (minPrice !== undefined || maxPrice !== undefined) {
+    filter.startingPrice = {};
+
+    if (minPrice !== undefined) {
+      filter.startingPrice.$gte = min;
+    }
+
+    if (maxPrice !== undefined) {
+      filter.startingPrice.$lte = max;
+    }
+  }
+
+  // filter by category
+  if (category) {
+    filter.category = category;
+  }
+
+  // find matching auctions
+  const auctions = await Auction.find(filter)
+    .populate("farmer", "name")
+    .sort(sortOption)
+    .skip(skip)
+    .limit(perPage);
+
+  //count all running auction
+  const totalAuctions = await Auction.countDocuments(filter);
+  const totalPages = Math.ceil(totalAuctions / perPage);
+
+  console.log("Searched auctions:", auctions);
+
+  // Check search results
+  if (auctions.length === 0) {
+    throw createError(404, "No auctions found");
+  }
+
+  // Send response
+  return res.status(200).json({
+    success: true,
+    totalAuctions,
+    currentPage,
+    totalPages,
+    perPage,
+    hasNextPage: currentPage < totalPages,
+    hasPrevPage: currentPage > 1,
+    auctions,
+  });
+};
+
+
+

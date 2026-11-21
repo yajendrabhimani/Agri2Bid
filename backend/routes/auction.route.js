@@ -8,6 +8,7 @@ import {
   placeBid,
 } from "../controller/auction.controller.js";
 import { checkRole } from "../middleware/checkRole.js";
+import { searchAuctions } from "../controller/auction.controller.js";
 
 const auctionRoute = express.Router();
 
@@ -22,6 +23,11 @@ auctionRoute.post(
 // Get all running auctions
 auctionRoute.get("/running", getRunningAuctions);
 
+// search auctons
+
+auctionRoute.get("/search", checkToken, searchAuctions);
+
+
 // Place a bid on a perticular auction and also check the buyers tocken
 auctionRoute.post(
   "/:auctionId/bid",
@@ -29,5 +35,6 @@ auctionRoute.post(
   checkRole("buyer"),
   placeBid
 );
+
 
 export { auctionRoute };
