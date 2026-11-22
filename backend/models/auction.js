@@ -83,6 +83,17 @@ const auctionSchema = new mongoose.Schema(
             enum: ["active", "closed", "sold"],
             default: "active",
         },
+
+        winner: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null,
+        },
+
+        winningBid: {
+            type: Number,
+            default: 0,
+        },
     },
 
     {

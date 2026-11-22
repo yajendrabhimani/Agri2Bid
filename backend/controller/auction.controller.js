@@ -1,7 +1,8 @@
-import { Auction } from "../models/auction.js";
 import { Bid } from "../models/bid.js";
+import { Auction } from "../models/auction.js";
 import { createAuctionSchema } from "../zodValidation/auction.zod.js";
 import { createError } from "../utils/error.js";
+import { BidHistory } from "../models/bidHistory.js";
 
 export const createAuction = async (req, res) => {
   try {
@@ -171,7 +172,24 @@ export const placeBid = async (req, res) => {
       throw createError(400, "This auction is no longer running");
     }
 
+
+    // Find the latest bid placed in this auction
+    const lastBid = await BidHistory.findOne({
+      auction: auctionId,
+    }).sort({ createdAt: -1 });
+
+    // Prevent consecutive bids from the same buyer
+    if (
+      lastBid &&
+      lastBid.buyer.toString() === buyerId.toString()
+    ) {
+      throw createError(
+        400,
+        "Please wait until another buyer places a bid"
+      );
+    }
     // Find the highest existing bid
+
     const bidHistory = await Bid.findOne({ auction: auctionId });
 
     const highestBid = bidHistory?.bids?.[0];
@@ -204,6 +222,10 @@ export const placeBid = async (req, res) => {
             $slice: 5,
           },
         },
+
+        $inc: {
+          totalBids: 1,
+        },
       },
       {
 
@@ -212,9 +234,16 @@ export const placeBid = async (req, res) => {
         runValidators: true,
       }
 
-
-
     );
+
+    // Save every accepted bid in complete bidding history
+    const newBidHistory = await BidHistory.create({
+      auction: auctionId,
+      buyer: buyerId,
+      amount: amount,
+    });
+
+    console.log("New bid history record:", newBidHistory);
     console.log("Updated bid history:", updatedBidHistory);
 
     return res.status(201).json({
@@ -377,5 +406,177 @@ export const searchAuctions = async (req, res) => {
   });
 };
 
+
+
+
+
+// Farmer dashboard
+
+export const getFarmerDashboard = async (req, res) => {
+  try {
+    // Get the logged-in farmer's ID
+    const farmerId = req.user.userId;
+
+    // Get current date and time
+    const now = new Date();
+
+    // Count total auctions created by this farmer
+    const totalAuctions = await Auction.countDocuments({
+      farmer: farmerId,
+    });
+
+    // Count currently running auctions
+    const activeAuctions = await Auction.countDocuments({
+      farmer: farmerId,
+      status: "active",
+      auctionEndTime: { $gt: now },
+    });
+
+    // Count completed auctions
+    const completedAuctions = await Auction.countDocuments({
+      farmer: farmerId,
+      $or: [
+        { status: "closed" },
+        {
+          status: "active",
+          auctionEndTime: { $lte: now },
+        },
+      ],
+    });
+
+    // Count sold auctions
+    const soldAuctions = await Auction.countDocuments({
+      farmer: farmerId,
+      status: "sold",
+    });
+
+    // Find all auctions created by this farmer
+    const farmerAuctions = await Auction.find({
+      farmer: farmerId,
+    }).select("_id");
+
+    // Extract auction IDs
+    const auctionIds = farmerAuctions.map(
+      (auction) => auction._id
+    );
+
+    // Calculate total bids received
+    const bidStats = await Bid.aggregate([
+      {
+        $match: {
+          auction: { $in: auctionIds },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalBids: { $sum: "$totalBids" },
+        },
+      },
+    ]);
+
+    const totalBids = bidStats[0]?.totalBids || 0;
+
+    // Get the farmer's recent auctions
+    const myAuctions = await Auction.find({
+      farmer: farmerId,
+    })
+      .sort({ createdAt: -1 })
+      .limit(10);
+
+    return res.status(200).json({
+      success: true,
+      dashboard: {
+        totalAuctions,
+        activeAuctions,
+        completedAuctions,
+        soldAuctions,
+        totalBids,
+        myAuctions,
+      },
+    });
+
+  } catch (error) {
+    console.error("Farmer dashboard error:", error);
+    throw error;
+  }
+};
+
+export const getBuyerDashboard = async (req, res) => {
+  try {
+    // get logged-in buyer ID
+    const buyerId = req.user.userId;
+
+    // Count total bids placed by this buyer
+    const totalBids = await BidHistory.countDocuments({
+      buyer: buyerId,
+    });
+
+    console.log("Total bids placed:", totalBids);
+
+
+    // find all unique auctions where this buyer has placed bids
+    const auctionIds = await BidHistory.distinct("auction", {
+      buyer: buyerId,
+    });
+
+    // count auctions that are currently running
+    const activeBids = await Auction.countDocuments({
+      _id: { $in: auctionIds },
+      status: "active",
+      auctionEndTime: { $gt: new Date() },
+    });
+
+    // Get details of all active auctions the buyer has bid on
+    const activeBidsList = await Auction.find({
+      _id: { $in: auctionIds },
+      status: "active",
+      auctionEndTime: { $gt: new Date() },
+    }).sort({ auctionEndTime: 1 });
+
+    // find auctions won by this buyer
+    const wonAuctions = await Auction.find({
+      winner: buyerId,
+      status: "sold",
+    }).sort({ updatedAt: -1 });
+
+    // get the buyer's recent bidding activity
+    const recentBids = await BidHistory.find({
+      buyer: buyerId,
+    })
+      .populate("auction", "cropName category startingPrice auctionEndTime status")
+      .sort({ createdAt: -1 })
+      .limit(10);
+
+
+    // get the buyer's 5 highest bids
+    const highestBids = await BidHistory.find({
+      buyer: buyerId,
+    })
+      .populate("auction", "cropName category startingPrice status")
+      .sort({ amount: -1 })
+      .limit(5);
+
+    return res.status(200).json({
+      success: true,
+      dashboard: {
+        totalBids,
+        activeBids,
+        activeBidsList,
+        wonAuctions,
+        recentBids,
+        highestBids,
+      },
+    });
+  } catch (error) {
+    console.error("Buyer dashboard error:", error);
+    throw error;
+  }
+
+
+
+
+
+};
 
 
