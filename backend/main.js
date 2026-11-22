@@ -9,6 +9,7 @@ import { auctionRoute } from './routes/auction.route.js'
 import path from "path";
 import cors from 'cors'
 import { errorHandler } from "./middleware/errorHandler.js";
+import { startAuctionCron } from "./jobs/auctionCron.js";
 
 
 const app = express()
@@ -17,6 +18,7 @@ const port = 3000
 
 
 connectDB()
+startAuctionCron();
 
 app.use(express.json())
 app.use(cors())
