@@ -104,35 +104,57 @@ export const createAuction = async (req, res) => {
 
 
 
+
 export const getRunningAuctions = async (req, res) => {
   try {
     const currentTime = new Date();
 
-    const auctions = await Auction.find({ status: "active", auctionEndTime: { $gt: currentTime }, }).populate("farmer", "name").sort({ auctionEndTime: 1 });
+    // Find all running and non-deleted auctions
+    const auctions = await Auction.find({
+      status: "active",
+      auctionEndTime: { $gt: currentTime },
+      isDeleted: { $ne: true },
+    })
+      .populate("farmer", "name")
+      .sort({ auctionEndTime: 1 });
 
-    const auctionsWithHighestBid = await Promise.all(
-      auctions.map(async (auction) => {
-
-        const highestBid = await Bid.findOne({ auction: auction._id, }).sort({ amount: -1 }).select("amount");
-
-        return {
-          ...auction.toObject(),
-          highestBid: highestBid ? highestBid.amount : null,
-        };
-
-      })
+    // Get auction IDs
+    const auctionIds = auctions.map(
+      (auction) => auction._id
     );
+
+    // Fetch bid documents for all returned auctions
+    const bidDocuments = await Bid.find({
+      auction: { $in: auctionIds },
+    }).select("auction bids");
+
+    // Create a map of highest bids
+    const bidMap = new Map();
+
+    for (const bidDocument of bidDocuments) {
+      const highestBid = bidDocument.bids[0];
+
+      bidMap.set(
+        bidDocument.auction.toString(),
+        highestBid ? highestBid.amount : null
+      );
+    }
+
+    // Add highest bid to each auction
+    const auctionsWithHighestBid = auctions.map((auction) => ({
+      ...auction.toObject(),
+      highestBid: bidMap.get(auction._id.toString()) ?? null,
+    }));
 
     return res.status(200).json({
       success: true,
       count: auctionsWithHighestBid.length,
       auctions: auctionsWithHighestBid,
     });
-  }
-  catch (error) {
+
+  } catch (error) {
     console.error("Get running auctions error:", error);
     throw error;
-
   }
 };
 
@@ -155,7 +177,10 @@ export const placeBid = async (req, res) => {
     }
 
     // Find the auction
-    const auction = await Auction.findById(auctionId);
+    const auction = await Auction.findOne({
+      _id: auctionId,
+      isDeleted: { $ne: true },
+    });
 
     if (!auction) {
       throw createError(404, "Auction not found");
@@ -322,8 +347,8 @@ export const searchAuctions = async (req, res) => {
   const filter = {
     status: "active",
     auctionEndTime: { $gt: new Date() },
+    isDeleted: { $ne: true },
   };
-
   // sorting data by price and time
 
   let sortOption = {};
@@ -412,29 +437,43 @@ export const searchAuctions = async (req, res) => {
 
 // Farmer dashboard
 
-export const getFarmerDashboard = async (req, res) => {
-  try {
-    // Get the logged-in farmer's ID
-    const farmerId = req.user.userId;
 
-    // Get current date and time
+export const getFarmerDashboardStats = async (req, res) => {
+  try {
+    const farmerId = req.user.userId;
     const now = new Date();
 
-    // Count total auctions created by this farmer
+    // 1. Total auctions
     const totalAuctions = await Auction.countDocuments({
       farmer: farmerId,
+      isDeleted: { $ne: true },
     });
 
-    // Count currently running auctions
-    const activeAuctions = await Auction.countDocuments({
+    const totalAuctionsList = await Auction.find({
+      farmer: farmerId,
+      isDeleted: { $ne: true },
+    })
+      .sort({ createdAt: -1 })
+      .limit(5);
+
+    // 2. Active auctions
+    const activeFilter = {
       farmer: farmerId,
       status: "active",
       auctionEndTime: { $gt: now },
-    });
+      isDeleted: { $ne: true },
+    };
 
-    // Count completed auctions
-    const completedAuctions = await Auction.countDocuments({
+    const activeAuctions = await Auction.countDocuments(activeFilter);
+
+    const activeAuctionsList = await Auction.find(activeFilter)
+      .sort({ auctionEndTime: 1 })
+      .limit(5);
+
+    // 3. Completed auctions
+    const completedFilter = {
       farmer: farmerId,
+      isDeleted: { $ne: true },
       $or: [
         { status: "closed" },
         {
@@ -442,25 +481,40 @@ export const getFarmerDashboard = async (req, res) => {
           auctionEndTime: { $lte: now },
         },
       ],
-    });
+    };
 
-    // Count sold auctions
-    const soldAuctions = await Auction.countDocuments({
+    const completedAuctions = await Auction.countDocuments(
+      completedFilter
+    );
+
+    const completedAuctionsList = await Auction.find(completedFilter)
+      .sort({ auctionEndTime: -1 })
+      .limit(5);
+
+    // 4. Sold auctions
+    const soldFilter = {
       farmer: farmerId,
       status: "sold",
-    });
+      isDeleted: { $ne: true },
+    };
 
-    // Find all auctions created by this farmer
+    const soldAuctions = await Auction.countDocuments(soldFilter);
+
+    const soldAuctionsList = await Auction.find(soldFilter)
+      .sort({ updatedAt: -1 })
+      .limit(5);
+
+    // 5. Get IDs of non-deleted farmer auctions
     const farmerAuctions = await Auction.find({
       farmer: farmerId,
+      isDeleted: { $ne: true },
     }).select("_id");
 
-    // Extract auction IDs
     const auctionIds = farmerAuctions.map(
       (auction) => auction._id
     );
 
-    // Calculate total bids received
+    // 6. Calculate total bids received
     const bidStats = await Bid.aggregate([
       {
         $match: {
@@ -475,15 +529,20 @@ export const getFarmerDashboard = async (req, res) => {
       },
     ]);
 
-    const totalBids = bidStats[0]?.totalBids || 0;
+    const totalBids = bidStats.length > 0
+      ? bidStats[0].totalBids
+      : 0;
 
-    // Get the farmer's recent auctions
-    const myAuctions = await Auction.find({
-      farmer: farmerId,
+    // 7. Get latest 10 bids received
+    const totalBidsList = await BidHistory.find({
+      auction: { $in: auctionIds },
     })
+      .populate("buyer", "name email")
+      .populate("auction", "cropName category")
       .sort({ createdAt: -1 })
       .limit(10);
 
+    // 8. Send response
     return res.status(200).json({
       success: true,
       dashboard: {
@@ -492,91 +551,378 @@ export const getFarmerDashboard = async (req, res) => {
         completedAuctions,
         soldAuctions,
         totalBids,
-        myAuctions,
+        totalAuctionsList,
+        activeAuctionsList,
+        completedAuctionsList,
+        soldAuctionsList,
+        totalBidsList,
       },
     });
 
   } catch (error) {
-    console.error("Farmer dashboard error:", error);
+    console.log("Farmer dashboard error:", error);
     throw error;
   }
 };
 
-export const getBuyerDashboard = async (req, res) => {
+
+
+
+
+export const getFarmerAuctionDetails = async (req, res) => {
   try {
-    // get logged-in buyer ID
-    const buyerId = req.user.userId;
+    const farmerId = req.user.userId;
 
-    // Count total bids placed by this buyer
-    const totalBids = await BidHistory.countDocuments({
-      buyer: buyerId,
+    const {
+      name,
+      category,
+      location,
+      status,
+      sortBy = "newest",
+      page = 1,
+      limit = 10,
+    } = req.query;
+
+    // 1. Pagination validation
+    const currentPage = Number(page);
+    const perPage = Number(limit);
+
+    if (
+      !Number.isInteger(currentPage) ||
+      !Number.isInteger(perPage) ||
+      currentPage < 1 ||
+      perPage < 1 ||
+      perPage > 50
+    ) {
+      throw createError(400, "Invalid pagination values");
+    }
+
+    const skip = (currentPage - 1) * perPage;
+
+    // 2. Validate search parameters
+    if (
+      (name !== undefined && typeof name !== "string") ||
+      (category !== undefined && typeof category !== "string") ||
+      (location !== undefined && typeof location !== "string")
+    ) {
+      throw createError(400, "Invalid search parameters");
+    }
+
+    // 3. Build farmer-specific filter
+    const filter = {
+      farmer: farmerId,
+      isDeleted: { $ne: true },
+    };
+
+    // 4. Filter by auction status
+    if (status) {
+      if (!["active", "completed", "sold"].includes(status)) {
+        throw createError(400, "Invalid auction status");
+      }
+
+      if (status === "active") {
+        filter.status = "active";
+        filter.auctionEndTime = { $gt: new Date() };
+      } else if (status === "completed") {
+        filter.$or = [
+          { status: "closed" },
+          {
+            status: "active",
+            auctionEndTime: { $lte: new Date() },
+          },
+        ];
+      } else if (status === "sold") {
+        filter.status = "sold";
+      }
+    }
+
+    // 5. Search by crop name
+    if (name) {
+      filter.cropName = {
+        $regex: name,
+        $options: "i",
+      };
+    }
+
+    // 6. Search by location
+    if (location) {
+      filter.location = {
+        $regex: location,
+        $options: "i",
+      };
+    }
+
+    // 7. Filter by category
+    if (category) {
+      filter.category = category;
+    }
+
+    // 8. Sorting
+    let sortOption = {};
+
+    if (sortBy === "priceLow") {
+      sortOption = { startingPrice: 1 };
+    } else if (sortBy === "priceHigh") {
+      sortOption = { startingPrice: -1 };
+    } else if (sortBy === "endingSoon") {
+      sortOption = { auctionEndTime: 1 };
+    } else if (sortBy === "newest") {
+      sortOption = { createdAt: -1 };
+    } else {
+      throw createError(400, "Invalid sorting option");
+    }
+
+    // 9. Get matching auctions
+    const auctions = await Auction.find(filter)
+      .populate("farmer", "name email")
+      .populate("winner", "name email")
+      .sort(sortOption)
+      .skip(skip)
+      .limit(perPage);
+
+    // 10. Get auction IDs from returned page
+    const auctionIds = auctions.map((auction) => auction._id);
+
+    // 11. Fetch bid documents
+    const bidDocuments = await Bid.find({
+      auction: { $in: auctionIds },
+    }).select("auction bids");
+
+    // 12. Create map for highest bids
+    const bidMap = new Map();
+
+    for (const bidDocument of bidDocuments) {
+      const highestBid = bidDocument.bids[0];
+
+      bidMap.set(
+        bidDocument.auction.toString(),
+        highestBid ? highestBid.amount : null
+      );
+    }
+
+    // 13. Add currentBid to every auction
+    const auctionsWithCurrentBid = auctions.map((auction) => {
+      const auctionData = auction.toObject();
+
+      return {
+        ...auctionData,
+        currentBid: bidMap.get(auction._id.toString()) ?? null,
+      };
     });
 
-    console.log("Total bids placed:", totalBids);
+    // 14. Count matching auctions
+    const totalAuctions = await Auction.countDocuments(filter);
+    const totalPages = Math.ceil(totalAuctions / perPage);
 
-
-    // find all unique auctions where this buyer has placed bids
-    const auctionIds = await BidHistory.distinct("auction", {
-      buyer: buyerId,
+    // 15. Send response
+    return res.status(200).json({
+      success: true,
+      totalAuctions,
+      currentPage,
+      totalPages,
+      perPage,
+      hasNextPage: currentPage < totalPages,
+      hasPrevPage: currentPage > 1,
+      auctions: auctionsWithCurrentBid,
     });
 
-    // count auctions that are currently running
-    const activeBids = await Auction.countDocuments({
-      _id: { $in: auctionIds },
-      status: "active",
-      auctionEndTime: { $gt: new Date() },
-    });
+  } catch (error) {
+    console.error("Farmer auction details error:", error);
+    throw error;
+  }
+};
 
-    // Get details of all active auctions the buyer has bid on
-    const activeBidsList = await Auction.find({
-      _id: { $in: auctionIds },
-      status: "active",
-      auctionEndTime: { $gt: new Date() },
-    }).sort({ auctionEndTime: 1 });
 
-    // find auctions won by this buyer
-    const wonAuctions = await Auction.find({
-      winner: buyerId,
-      status: "sold",
-    }).sort({ updatedAt: -1 });
 
-    // get the buyer's recent bidding activity
-    const recentBids = await BidHistory.find({
-      buyer: buyerId,
+
+
+export const getViewAuction = async (req, res) => {
+  try {
+    const farmerId = req.user.userId;
+    const { auctionId } = req.params;
+
+    const auction = await Auction.findOne({
+      _id: auctionId,
+      farmer: farmerId,
+      isDeleted: { $ne: true },
     })
-      .populate("auction", "cropName category startingPrice auctionEndTime status")
-      .sort({ createdAt: -1 })
-      .limit(10);
+      .populate("farmer", "name email")
+      .populate("winner", "name email");
 
+    if (!auction) {
+      throw createError(404, "Auction not found");
+    }
 
-    // get the buyer's 5 highest bids
-    const highestBids = await BidHistory.find({
-      buyer: buyerId,
-    })
-      .populate("auction", "cropName category startingPrice status")
-      .sort({ amount: -1 })
-      .limit(5);
+    const bidDocument = await Bid.findOne({
+      auction: auctionId,
+    });
+
+    const highestBid = bidDocument?.bids?.[0];
 
     return res.status(200).json({
       success: true,
-      dashboard: {
-        totalBids,
-        activeBids,
-        activeBidsList,
-        wonAuctions,
-        recentBids,
-        highestBids,
+      auction: {
+        ...auction.toObject(),
+        currentBid: highestBid ? highestBid.amount : null,
       },
     });
+
   } catch (error) {
-    console.error("Buyer dashboard error:", error);
+    console.error("Farmer auction details error:", error);
+
+    if (error.name === "CastError") {
+      throw createError(400, "Invalid auction ID");
+    }
+
     throw error;
   }
-
-
-
-
-
 };
+
+
+
+
+export const updateAuction = async (req, res) => {
+  try {
+    const farmerId = req.user.userId;
+    const { auctionId } = req.params;
+
+    // Find auction owned by the logged-in farmer
+    const auction = await Auction.findOne({
+      _id: auctionId,
+      farmer: farmerId,
+      isDeleted: { $ne: true },
+    });
+
+    if (!auction) {
+      throw createError(404, "Auction not found");
+    }
+
+    // Check whether auction is still active
+    if (
+      auction.status !== "active" ||
+      auction.auctionEndTime <= new Date()
+    ) {
+      throw createError(400, "Only active auctions can be edited");
+    }
+
+    // Check whether any bids have been placed
+    const existingBids = await Bid.findOne({
+      auction: auctionId,
+    });
+
+    if (existingBids && existingBids.totalBids > 0) {
+      throw createError(
+        400,
+        "Auction cannot be edited after bidding has started"
+      );
+    }
+
+    // Allowed fields for updating
+    const allowedFields = [
+      "cropName",
+      "category",
+      "variety",
+      "description",
+      "quantity",
+      "unit",
+      "startingPrice",
+      "location",
+      "harvestDate",
+      "auctionEndTime",
+    ];
+
+    // Update only allowed fields
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        auction[field] = req.body[field];
+      }
+    }
+
+    // Save updated auction
+    await auction.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Auction updated successfully",
+      auction,
+    });
+
+  } catch (error) {
+    console.error("Update auction error:", error);
+
+    if (error.name === "CastError") {
+      throw createError(400, "Invalid auction ID");
+    }
+
+    throw error;
+  }
+};
+
+
+
+
+export const deleteAuction = async (req, res) => {
+  try {
+    const farmerId = req.user.userId;
+    const { auctionId } = req.params;
+
+    // Find auction belonging to this farmer
+    const auction = await Auction.findOne({
+      _id: auctionId,
+      farmer: farmerId,
+      isDeleted: { $ne: true },
+    });
+    if (!auction) {
+      throw createError(404, "Auction not found");
+    }
+
+    // Check auction status and expiry
+    if (
+      auction.status !== "active" ||
+      auction.auctionEndTime <= new Date()
+    ) {
+      throw createError(
+        400,
+        "Only active auctions can be deleted"
+      );
+    }
+
+    // Check whether bidding has started
+    const existingBids = await Bid.findOne({
+      auction: auctionId,
+    });
+
+    if (existingBids && existingBids.totalBids > 0) {
+      throw createError(
+        400,
+        "Auction cannot be deleted after bidding has started"
+      );
+    }
+
+    // Perform soft delete
+    auction.isDeleted = true;
+    await auction.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Auction deleted successfully",
+    });
+
+  } catch (error) {
+    console.error("Delete auction error:", error);
+
+    if (error.name === "CastError") {
+      throw createError(400, "Invalid auction ID");
+    }
+
+    throw error;
+  }
+};
+
+
+
+
+
+
 
 
