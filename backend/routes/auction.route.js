@@ -9,8 +9,11 @@ import {
   getRunningAuctions,
   placeBid,
   searchAuctions,
-  getFarmerDashboard,
-  getBuyerDashboard,
+  getFarmerDashboardStats,
+  getFarmerAuctionDetails,
+  getViewAuction,
+  updateAuction,
+  deleteAuction,
 } from "../controller/auction.controller.js";
 
 
@@ -42,22 +45,55 @@ auctionRoute.post(
 );
 
 
-//farmer dashboard
+//farmer dashboard........................
+
+//1..states
 
 auctionRoute.get(
-  "/farmer/dashboard",
+  "/farmer/dashboard/stats",
   checkToken,
   checkRole("farmer"),
-  getFarmerDashboard
+  getFarmerDashboardStats
 );
 
-//buyers dashboard
+
+//2..my auctions
 auctionRoute.get(
-  "/buyer/dashboard",
+  "/farmer/dashboard/auction-details",
   checkToken,
-  checkRole("buyer"),
-  getBuyerDashboard
+  checkRole("farmer"),
+  getFarmerAuctionDetails
 );
+
+// 3.. view api
+
+
+auctionRoute.get(
+  "/farmer/view/:auctionId",
+  checkToken,
+  checkRole("farmer"),
+  getViewAuction
+);
+
+
+//  4... Edit
+auctionRoute.put(
+  "/farmer/edit/:auctionId",
+  checkToken,
+  checkRole("farmer"),
+  updateAuction
+);
+
+// 5.. delete
+auctionRoute.delete(
+  "/farmer/delete/:auctionId",
+  checkToken,
+  checkRole("farmer"),
+  deleteAuction
+);
+
+
+
 
 
 export { auctionRoute };
