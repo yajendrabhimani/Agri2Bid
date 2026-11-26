@@ -3,6 +3,7 @@ import { Auction } from "../models/auction.js";
 import { createAuctionSchema } from "../zodValidation/auction.zod.js";
 import { createError } from "../utils/error.js";
 import { BidHistory } from "../models/bidHistory.js";
+import mongoose from "mongoose";
 
 export const createAuction = async (req, res) => {
   try {
@@ -438,6 +439,8 @@ export const searchAuctions = async (req, res) => {
 // Farmer dashboard
 
 
+
+
 export const getFarmerDashboardStats = async (req, res) => {
   try {
     const farmerId = req.user.userId;
@@ -504,7 +507,16 @@ export const getFarmerDashboardStats = async (req, res) => {
       .sort({ updatedAt: -1 })
       .limit(5);
 
-    // 5. Get IDs of non-deleted farmer auctions
+    // 5. Calculate total income
+    const soldAuctionDetails = await Auction.find(soldFilter)
+      .select("winningBid");
+
+    const totalIncome = soldAuctionDetails.reduce(
+      (total, auction) => total + (auction.winningBid || 0),
+      0
+    );
+
+    // 6. Get IDs of non-deleted farmer auctions
     const farmerAuctions = await Auction.find({
       farmer: farmerId,
       isDeleted: { $ne: true },
@@ -514,7 +526,7 @@ export const getFarmerDashboardStats = async (req, res) => {
       (auction) => auction._id
     );
 
-    // 6. Calculate total bids received
+    // 7. Calculate total bids received
     const bidStats = await Bid.aggregate([
       {
         $match: {
@@ -533,7 +545,7 @@ export const getFarmerDashboardStats = async (req, res) => {
       ? bidStats[0].totalBids
       : 0;
 
-    // 7. Get latest 10 bids received
+    // 8. Get latest 10 bids received
     const totalBidsList = await BidHistory.find({
       auction: { $in: auctionIds },
     })
@@ -542,7 +554,7 @@ export const getFarmerDashboardStats = async (req, res) => {
       .sort({ createdAt: -1 })
       .limit(10);
 
-    // 8. Send response
+    // 9. Send response
     return res.status(200).json({
       success: true,
       dashboard: {
@@ -550,6 +562,7 @@ export const getFarmerDashboardStats = async (req, res) => {
         activeAuctions,
         completedAuctions,
         soldAuctions,
+        totalIncome,
         totalBids,
         totalAuctionsList,
         activeAuctionsList,
@@ -564,6 +577,7 @@ export const getFarmerDashboardStats = async (req, res) => {
     throw error;
   }
 };
+
 
 
 
