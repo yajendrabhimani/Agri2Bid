@@ -11,6 +11,7 @@ import path from "path";
 import cors from 'cors'
 import { errorHandler } from "./middleware/errorHandler.js";
 import { startAuctionCron } from "./jobs/auctionCron.js";
+import adminRoute from "./routes/admin.route.js";
 
 const app = express()
 const port = 3000
@@ -25,6 +26,7 @@ app.use(cors())
 
 
 app.use('/user', userRoute)
+app.use("/admin", adminRoute);
 app.use('/auction', auctionRoute)
 app.use("/uploads", express.static(process.env.UPLOAD_DIR));
 app.use(errorHandler);
