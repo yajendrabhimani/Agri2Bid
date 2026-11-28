@@ -26,12 +26,24 @@ export const getBuyerDashboardStats = async (req, res) => {
             isDeleted: { $ne: true },
         });
 
-        // 4. Count won auctions
+
         const wonAuctions = await Auction.countDocuments({
             winner: buyerId,
             status: "sold",
             isDeleted: { $ne: true },
         });
+
+        // 4. Count won auctions
+        const wonAuctionData = await Auction.find({
+            winner: buyerId,
+            status: "sold",
+            isDeleted: { $ne: true },
+        }).select("winningBid");
+
+        const totalWonAmount = wonAuctionData.reduce(
+            (total, auction) => total + (auction.winningBid || 0),
+            0
+        );
 
         // 5. Send response
         return res.status(200).json({
@@ -39,7 +51,8 @@ export const getBuyerDashboardStats = async (req, res) => {
             dashboard: {
                 totalBids,
                 activeBids,
-                wonAuctions,
+                totalWonAmount,
+                wonAuctions
             },
         });
 

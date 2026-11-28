@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ChevronLeft, ChevronRight, Leaf } from "lucide-react";
 import api from "../api/axios";
+import { Button } from "@base-ui/react";
 
 /* ---------- helpers ---------- */
 
@@ -80,6 +81,7 @@ export default function AuctionDetails() {
   const { auctionId } = useParams();
 
   const [auction, setAuction] = useState(null);
+  const [recentBids, setRecentBids] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activePhoto, setActivePhoto] = useState(0);
@@ -87,43 +89,80 @@ export default function AuctionDetails() {
   const [placingBid, setPlacingBid] = useState(false);
   const [message, setMessage] = useState("");
   const [countdown, setCountdown] = useState(getCountdown(null));
+  const navigation = useNavigate()
 
   let loggedInUser = null;
   try {
-    loggedInUser = JSON.parse(localStorage.getItem("user") || "null");
+  loggedInUser = JSON.parse(localStorage.getItem("user") || "null");
   } catch {
     loggedInUser = null;
   }
   const isBuyer = loggedInUser?.role === "buyer";
 
+  // const fetchAuction = useCallback(async () => {
+  //   try {
+  //     setError("");
+
+  //     // Reuse the running-auctions API to find this auction.
+  //     const response = await api.get("/auction/running");
+  //     const auctions = response.data.auctions || [];
+
+  //     const foundAuction = auctions.find(
+  //       (item) => String(item._id) === String(auctionId)
+  //     );
+
+  //     if (!foundAuction) {
+  //       setAuction(null);
+  //       setError("Auction not found or no longer running.");
+  //       return;
+  //     }
+
+  //     setAuction(foundAuction);
+
+  //     setRecentBids(foundAuction.recentBids || []);
+  //   } catch (err) {
+  //     setError(
+  //       err.response?.data?.message ||
+  //       "Unable to load auction details. Please try again."
+  //     );
+  //   } finally {
+  //     setLoading(false);
+  //   }
+  // }, [auctionId]);
+
+
+
+
   const fetchAuction = useCallback(async () => {
     try {
       setError("");
 
-      // Reuse the running-auctions API to find this auction.
-      const response = await api.get("/auction/running");
-      const auctions = response.data.auctions || [];
+      const response = await api.get(`/auction/${auctionId}`);
 
-      const foundAuction = auctions.find(
-        (item) => String(item._id) === String(auctionId)
-      );
+      const foundAuction = response.data.auction;
 
       if (!foundAuction) {
         setAuction(null);
-        setError("Auction not found or no longer running.");
+        setError("Auction not found.");
         return;
       }
 
       setAuction(foundAuction);
+      setRecentBids(foundAuction.recentBids || []);
+
     } catch (err) {
+      console.error("Auction fetching error:", err);
+
+      setAuction(null);
       setError(
         err.response?.data?.message ||
-          "Unable to load auction details. Please try again."
+        "Unable to load auction details. Please try again."
       );
     } finally {
       setLoading(false);
     }
   }, [auctionId]);
+
 
   useEffect(() => {
     fetchAuction();
@@ -161,10 +200,7 @@ export default function AuctionDetails() {
   const currentBid = auction?.highestBid ?? auction?.startingPrice ?? 0;
   const auctionEnded = !auction || countdown.ended;
 
-  // Optional data: these only show up if your backend sends them.
-  const recentBids = Array.isArray(auction?.bids)
-    ? [...auction.bids].reverse()
-    : [];
+
   const bidCount = auction?.bidCount ?? (Array.isArray(auction?.bids) ? auction.bids.length : null);
 
   const showPreviousPhoto = () =>
@@ -197,16 +233,29 @@ export default function AuctionDetails() {
       setMessage("Bid placed successfully!");
       setBidAmount("");
 
-      // Refresh the auction so the latest highest bid appears.
+      // Refresh auction + recent bids
       await fetchAuction();
     } catch (err) {
       setMessage(
         err.response?.data?.message ||
-          "Unable to place your bid. Please try again."
+        "Unable to place your bid. Please try again."
       );
     } finally {
       setPlacingBid(false);
     }
+  };
+
+  const formatBidTime = (date) => {
+    if (!date) return "Time unavailable";
+
+    return new Date(date).toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      // year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
   };
 
   if (loading) {
@@ -222,13 +271,13 @@ export default function AuctionDetails() {
       <div className="min-h-screen bg-[#e3efdf] p-6">
         <div className="mx-auto max-w-3xl rounded-xl bg-white p-8 text-center shadow-sm">
           <p className="mb-5 text-red-600">{error || "Auction not found."}</p>
-          <Link
+          <Button
             to="/auctions"
             className="inline-flex items-center gap-2 rounded-lg bg-green-800 px-5 py-3 text-white hover:bg-green-900"
           >
             <ArrowLeft size={18} />
             Back to Auctions
-          </Link>
+          </Button>
         </div>
       </div>
     );
@@ -239,7 +288,7 @@ export default function AuctionDetails() {
   return (
     <div className="min-h-screen bg-[#e3efdf] px-4 pb-10 pt-6 sm:px-8">
       <h3 className="mb-6 text-center text-3xl font-bold !text-green-900">
-        Place Your Bid
+        {auctionEnded ? "Auction Details" : "Place Your Bid"}
       </h3>
 
       <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -308,11 +357,10 @@ export default function AuctionDetails() {
                       onClick={() => setActivePhoto(index)}
                       aria-label={`View photo ${index + 1}`}
                       aria-pressed={activePhoto === index}
-                      className={`shrink-0 overflow-hidden rounded-md border-2 ${
-                        activePhoto === index
-                          ? "border-green-700"
-                          : "border-transparent"
-                      }`}
+                      className={`shrink-0 overflow-hidden rounded-md border-2 ${activePhoto === index
+                        ? "border-green-700"
+                        : "border-transparent"
+                        }`}
                     >
                       <img
                         src={getPhotoUrl(photo)}
@@ -392,12 +440,12 @@ export default function AuctionDetails() {
 
           {/* Seller */}
           <div className="mt-6">
-            <h3 className="text-sm font-bold text-green-950">
-              Seller Information
-            </h3>
 
-            <div className="mt-3 rounded-lg border border-gray-300/60 bg-gray-200/70 px-4 py-4">
-              <p className="font-bold text-green-950">
+            <div className="mt-3 rounded-lg border border-gray-300/60 bg-gray-200/70 px-2 py-2">
+              <h3 className="text-sm font-bold text-green-950 mb-2">
+                Seller Information
+              </h3>
+              <p className="font-bold text-green-950 px-2 py-1">
                 {auction.farmer?.name || "Farmer"}
               </p>
               <p className="mt-3 text-sm text-gray-500">
@@ -410,7 +458,10 @@ export default function AuctionDetails() {
         {/* ============ RIGHT: bidding ============ */}
         <aside className="min-w-0 rounded-xl bg-white p-4 shadow-sm lg:sticky lg:top-6">
           {/* Countdown */}
-          <div className="rounded-lg bg-green-800 px-4 py-5 text-center">
+          <div
+            className={`rounded-lg px-4 py-5 text-center transition-colors duration-300 ${auctionEnded ? "bg-red-700" : "bg-green-800"
+              }`}
+          >
             <p className="text-xs font-medium text-white">
               {auctionEnded ? "Auction Ended" : "Auction Ends In"}
             </p>
@@ -424,10 +475,43 @@ export default function AuctionDetails() {
             </div>
           </div>
 
+
+          {/* Auction Result - only for ended auctions */}
+          {auctionEnded && (
+            <div className="mt-4 rounded-xl border border-green-200 bg-green-50 p-4">
+              <h3 className="text-base font-bold text-green-950">
+                Auction Result
+              </h3>
+
+              <div className="mt-4 space-y-3">
+                <div>
+                  <p className="text-xs text-gray-500">Winner</p>
+                  <p className="mt-1 text-lg font-bold text-green-900">
+                    {auction.winner?.name || "No winner declared"}
+                  </p>
+                </div>
+
+                <div className="border-t border-green-200 pt-3">
+                  <p className="text-xs text-gray-500">Winning Price</p>
+                  <p className="mt-1 text-2xl font-bold text-green-800">
+                    {Number(auction.winningBid) > 0
+                      ? money(auction.winningBid)
+                      : "No winning bid"}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+
           {/* Highest bid */}
-          <div className="mt-4 rounded-lg border border-gray-300/60 bg-gray-200/70 px-4 py-6 text-center">
+          {/* <div className="mt-4 rounded-lg border border-gray-300/60 bg-gray-200/70 px-4 py-6 text-center">
             <p className="text-xs text-gray-600">
-              {auction.highestBid != null ? "Current Highest Bid" : "Starting Bid"}
+              {auctionEnded
+                ? "Final Winning Price"
+                : auction.highestBid != null
+                  ? "Current Highest Bid"
+                  : "Starting Bid"}
             </p>
             <p className="mt-3 text-2xl font-bold text-green-950">
               {money(currentBid)}
@@ -437,14 +521,14 @@ export default function AuctionDetails() {
                 {bidCount} {bidCount === 1 ? "bid" : "bids"} placed
               </p>
             )}
-          </div>
+          </div> */}
 
           {/* Bid form */}
           <div className="mt-5">
             {isBuyer ? (
               auctionEnded ? (
-                <div className="rounded-lg bg-gray-100 p-4 text-center text-sm font-medium text-gray-600">
-                  This auction has ended.
+                <div className="">
+
                 </div>
               ) : (
                 <form onSubmit={handlePlaceBid}>
@@ -485,11 +569,10 @@ export default function AuctionDetails() {
                   {message && (
                     <p
                       role="status"
-                      className={`mt-3 text-sm ${
-                        message.includes("successfully")
-                          ? "text-green-700"
-                          : "text-red-600"
-                      }`}
+                      className={`mt-3 text-sm ${message.includes("successfully")
+                        ? "text-green-700"
+                        : "text-red-600"
+                        }`}
                     >
                       {message}
                     </p>
@@ -502,7 +585,7 @@ export default function AuctionDetails() {
               </div>
             ) : (
               <Link
-                to="/login"
+                to="/"
                 className="block rounded-md bg-green-800 py-2.5 text-center text-sm font-semibold text-white hover:bg-green-900"
               >
                 Login to Place a Bid
@@ -511,37 +594,64 @@ export default function AuctionDetails() {
           </div>
 
           {/* Recent bids: only when the backend sends a bids array */}
-          {recentBids.length > 0 && (
-            <div className="mt-6">
-              <h3 className="mb-3 text-sm font-bold text-green-950">
-                Recent Bids
+
+          {/* Recent Bidding History */}
+          <div className="mt-5 w-full custom-scrollbar rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+
+            {/* Heading */}
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-green-950">
+                Recent Bidding History
               </h3>
 
-              <ul className="max-h-60 space-y-2 overflow-y-auto pr-1">
+              <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800">
+                {recentBids.length} Bids
+              </span>
+            </div>
+
+            {/* Bidding List */}
+            {recentBids.length > 0 ? (
+              <ul className="max-h-72 space-y-3 overflow-y-auto pr-1">
+
                 {recentBids.map((bid, index) => (
                   <li
                     key={bid._id || index}
-                    className="flex items-center justify-between rounded-lg border border-gray-300/60 bg-gray-200/70 px-3 py-3"
+                    className="flex items-center justify-between gap-3 rounded-lg bg-gray-100 px-3 py-3"
                   >
-                    <div>
-                      <p className="text-sm font-bold text-green-950">
+                    {/* Bidder information */}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-gray-800">
                         {bid.buyer?.name || bid.bidderName || "Buyer"}
                       </p>
+
                       {(bid.createdAt || bid.time) && (
                         <p className="mt-1 text-xs text-gray-500">
-                          {timeAgo(bid.createdAt || bid.time)}
+                          {formatBidTime(bid.createdAt || bid.time)}
                         </p>
                       )}
                     </div>
 
-                    <p className="text-sm font-bold text-green-950">
+                    {/* Bid amount */}
+                    <p className="shrink-0 text-sm font-bold text-green-800">
                       {money(bid.amount)}
                     </p>
                   </li>
                 ))}
+
               </ul>
-            </div>
-          )}
+            ) : (
+              <div className="rounded-lg bg-gray-100 px-3 py-8 text-center">
+                <p className="text-sm font-medium text-gray-600">
+                  No bids placed yet.
+                </p>
+
+                <p className="mt-1 text-xs text-gray-400">
+                  Be the first one to place a bid!
+                </p>
+              </div>
+            )}
+          </div>
+
         </aside>
       </div>
     </div>

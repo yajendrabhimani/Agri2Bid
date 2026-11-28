@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { RefreshCw, Leaf, MapPin } from "lucide-react";
+import { useCallback, useEffect, useState, useRef } from "react";
 
 import api from "@/api/axios";
+import { FaUserCircle } from "react-icons/fa";
 
 /* ---------- helpers ---------- */
 const formatEndDate = (endTime) => {
@@ -44,6 +45,8 @@ const getPhotoUrl = (photoPath) => {
 /* ---------- single card ---------- */
 
 
+
+
 const AuctionCard = ({
     auction,
     now,
@@ -51,9 +54,15 @@ const AuctionCard = ({
     loggedInUser,
 }) => {
     const minimumBid = auction.highestBid ?? auction.startingPrice;
-    const msLeft = new Date(auction.auctionEndTime).getTime() - now;
-    const hasEnded = !Number.isFinite(msLeft) || msLeft <= 0;
-    const endingSoon = !hasEnded && msLeft < ENDING_SOON_MS;
+
+    const msLeft =
+        new Date(auction.auctionEndTime).getTime() - now;
+
+    const hasEnded =
+        !Number.isFinite(msLeft) || msLeft <= 0;
+
+    const endingSoon =
+        !hasEnded && msLeft < ENDING_SOON_MS;
 
     return (
         <article className="flex flex-col overflow-hidden rounded-2xl bg-[#f8fbf8] shadow-md">
@@ -85,18 +94,9 @@ const AuctionCard = ({
                 {/* Crop name and category */}
                 <div className="flex items-start justify-between gap-2">
                     <div>
-                        <h2 className="text-xl font-bold capitalize text-gray-900">
+                        <h2 className="text-3xl font-bold capitalize text-gray-900!">
                             {auction.cropName}
                         </h2>
-
-                        {auction.variety && (
-                            <p className="mt-1 text-sm text-gray-500">
-                                Variety:{" "}
-                                <span className="font-semibold text-gray-700">
-                                    {auction.variety}
-                                </span>
-                            </p>
-                        )}
                     </div>
 
                     {auction.category && (
@@ -107,9 +107,23 @@ const AuctionCard = ({
                 </div>
 
                 {/* Location */}
-                <div className="mt-3 flex items-center gap-2 text-sm text-gray-600">
-                    <MapPin size={16} className="shrink-0 text-green-800" />
-                    <span>{auction.location || "Location not provided"}</span>
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-gray-100 px-4 py-3">
+
+                    {/* Location - Left */}
+                    <div className="flex min-w-0 items-center gap-2 text-sm text-gray-600">
+                        <MapPin size={16} className="shrink-0 text-green-800" />
+                        <span className="truncate">
+                            {auction.location || "Location not provided"}
+                        </span>
+                    </div>
+
+                    {/* Item / Variety - Right */}
+                    <p className="shrink-0 text-sm font-semibold text-gray-700">
+                        Item: <span className="capitalize text-green-800">
+                            {auction.variety || auction.cropName}
+                        </span>
+                    </p>
+
                 </div>
 
                 {/* Current bid and time left */}
@@ -120,6 +134,7 @@ const AuctionCard = ({
                                 ? "Current Bid:"
                                 : "Starting Bid:"}
                         </p>
+
                         <p className="mt-1 text-lg font-bold text-green-700">
                             ₹{Number(minimumBid).toLocaleString("en-IN")}
                         </p>
@@ -129,6 +144,7 @@ const AuctionCard = ({
                         <p className="text-xs font-semibold text-gray-500">
                             Time Left:
                         </p>
+
                         <p className="mt-1 text-lg font-bold text-red-600">
                             {formatTimeLeft(auction.auctionEndTime, now)}
                         </p>
@@ -147,11 +163,14 @@ const AuctionCard = ({
                 <h3 className="mt-4 text-base font-bold text-gray-900">
                     Description
                 </h3>
+
                 <p className="mt-2 line-clamp-4 min-h-[5.5rem] text-sm leading-snug text-gray-500">
                     {auction.description || "No description provided."}
                 </p>
 
                 {/* Quantity and bid button */}
+
+                {/* Quantity and action button */}
                 <div className="mt-auto flex items-center justify-between gap-3 pt-4">
                     <p className="text-sm font-semibold text-gray-700">
                         Quantity:{" "}
@@ -160,17 +179,19 @@ const AuctionCard = ({
                         </span>
                     </p>
 
-                    {isBuyer ? (
+                    {hasEnded ? (
                         <Link
                             to={`/auction/${auction._id}`}
-                            className={`rounded-xl border-2 border-gray-400 bg-green-900 px-4 py-2 text-sm font-bold text-white shadow hover:bg-green-950 ${hasEnded ? "pointer-events-none opacity-60" : ""
-                                }`}
-                            aria-disabled={hasEnded}
-                            onClick={(e) => {
-                                if (hasEnded) e.preventDefault();
-                            }}
+                            className="rounded-xl bg-green-700 px-4 py-2 text-sm font-bold text-white shadow transition hover:bg-green-800"
                         >
-                            {hasEnded ? "Ended" : "Bid Now"}
+                            See Details
+                        </Link>
+                    ) : isBuyer ? (
+                        <Link
+                            to={`/auction/${auction._id}`}
+                            className="rounded-xl border-2 border-gray-400 bg-green-900 px-4 py-2 text-sm font-bold text-white shadow transition hover:bg-green-950"
+                        >
+                            Bid Now
                         </Link>
                     ) : loggedInUser ? (
                         <span className="rounded-xl bg-gray-200 px-3 py-2 text-xs font-semibold text-gray-600">
@@ -185,10 +206,15 @@ const AuctionCard = ({
                         </Link>
                     )}
                 </div>
+
             </div>
         </article>
     );
 };
+
+
+
+
 
 
 /* ---------- page ---------- */
@@ -197,11 +223,25 @@ const RunningAuctions = () => {
     const [auctions, setAuctions] = useState([]);
     const [bidAmounts, setBidAmounts] = useState({});
     const [openBidId, setOpenBidId] = useState(null);
-    const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");
     const [submittingId, setSubmittingId] = useState(null);
     const [now, setNow] = useState(Date.now());
+    const [activeTab, setActiveTab] = useState("ongoing");
+
+    const [filters, setFilters] = useState({
+        name: "",
+        category: "",
+        location: "",
+        minPrice: "",
+        maxPrice: "",
+        sortBy: "endingSoon",
+    });
+
+    const debounceTimer = useRef(null);
+
+    const [page, setPage] = useState(1);
+    const [pagination, setPagination] = useState(null);
 
     let loggedInUser = null;
 
@@ -213,24 +253,55 @@ const RunningAuctions = () => {
 
     const isBuyer = loggedInUser?.role === "buyer";
 
+
     const fetchAuctions = useCallback(async () => {
         try {
             setError("");
 
-            const response = await api.get("/auction/running");
+            const response = await api.get("/auction/search", {
+                params: {
+                    name: filters.name,
+                    category: filters.category,
+                    sortBy: filters.sortBy,
+                    tab: activeTab,
+                    page: page,
+                },
+            });
 
             setAuctions(response.data.auctions || []);
         } catch (err) {
-            setError(
-                err.response?.data?.message || "Failed to load running auctions."
-            );
-        } finally {
-            setLoading(false);
+            if (err.response?.status === 404) {
+                setAuctions([]);
+                setError("");
+            } else {
+                setError(
+                    err.response?.data?.message ||
+                    "Failed to load auctions."
+                );
+            }
         }
-    }, []);
+    }, [filters, activeTab, page]);
+
+    const handleFilterChange = (e) => {
+        const { name, value } = e.target;
+
+        setFilters((prev) => ({
+            ...prev,
+            [name]: value,
+        }));
+    };
+
 
     useEffect(() => {
-        fetchAuctions();
+        clearTimeout(debounceTimer.current);
+
+        debounceTimer.current = setTimeout(() => {
+            fetchAuctions();
+        }, 500);
+
+        return () => {
+            clearTimeout(debounceTimer.current);
+        };
     }, [fetchAuctions]);
 
     // keeps "Time Left" fresh without refetching
@@ -274,30 +345,31 @@ const RunningAuctions = () => {
         } catch (err) {
             setError(err.response?.data?.message || "Failed to place your bid.");
 
-            // Refresh in case another buyer placed a higher bid.
+            // Refresh in case another buyer placed a higher    id.
             await fetchAuctions();
         } finally {
             setSubmittingId(null);
         }
     };
 
-    if (loading) {
-        return (
-            <div className="flex min-h-screen items-center justify-center">
-                <p className="text-gray-600">Loading running auctions...</p>
-            </div>
-        );
-    }
+    // if (loading) {
+    //     return (
+    //         <div className="flex min-h-screen items-center justify-center">
+    //             <p className="text-gray-600">Loading running auctions...</p>
+    //         </div>
+    //     );
+    // }
 
     return (
         <div className="min-h-screen bg-[#e3efdf]  px-4 py-8 sm:px-8">
             <div className="mx-auto max-w-7xl">
                 {/* Page heading */}
-                <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                <div className="mb-6 flex flex-wrap justify-center  justify-between gap-3">
                     <div >
-                        <h3 className="text-2xl font-bold !text-green-900 ">
-                            Running Auctions
+                        <h3 className="text-2xl  font-bold !text-green-900 ">
+                            Explore Auctions
                         </h3>
+
                     </div>
 
                     {/* <button
@@ -305,13 +377,128 @@ const RunningAuctions = () => {
                         onClick={() => {
                             setLoading(true);
                             fetchAuctions();
-                        }}
-                        className="flex items-center gap-2 rounded-md border bg-white px-3 py-2 text-sm hover:bg-gray-100"
+                            }}
+                            className="flex items-center gap-2 rounded-md border bg-white px-3 py-2 text-sm hover:bg-gray-100"
                     >
-                        <RefreshCw size={16} />
-                        Refresh
+                    <RefreshCw size={16} />
+                    Refresh
                     </button> */}
                 </div>
+
+
+                <div className="flex justify-center mb-6">
+                    <div className="inline-flex items-center gap-1 rounded-xl bg-white p-1.5 shadow-sm border border-gray-200">
+
+                        <button
+                            onClick={() => {
+                                setActiveTab("ongoing");
+                                setPage(1);
+                            }}
+                            className={`px-6 py-2.5 rounded-lg text-sm font-semibold transition-all duration-300 ${activeTab === "ongoing"
+                                ? "bg-green-700 text-white shadow-sm"
+                                : "bg-transparent text-gray-600 hover:bg-gray-100"
+                                }`}
+                        >
+                            Ongoing Auctions
+                        </button>
+
+                        <button
+                            onClick={() => {
+                                setActiveTab("closed");
+                                setPage(1);
+                            }}
+                            className={`px-6 py-2.5 rounded-lg text-sm font-semibold transition-all duration-300 ${activeTab === "closed"
+                                ? "bg-green-700 text-white shadow-sm"
+                                : "bg-transparent text-gray-600 hover:bg-gray-100"
+                                }`}
+                        >
+                            Closed Auctions
+                        </button>
+
+                    </div>
+                </div>
+
+
+
+
+                {/* Search and filters */}
+                <div className="mb-6 rounded-xl  bg-white p-4 shadow-sm">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+
+                        {/* Search */}
+                        <div>
+                            <label
+                                htmlFor="name"
+                                className="mb-1 block text-sm font-semibold text-gray-700"
+                            >
+                                Search Crop
+                            </label>
+
+                            <input
+                                id="name"
+                                name="name"
+                                type="text"
+                                value={filters.name}
+                                onChange={handleFilterChange}
+                                placeholder="e.g. Wheat"
+                                autoComplete="off"
+                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-green-700 focus:ring-1 focus:ring-green-700"
+                            />
+                        </div>
+
+                        {/* Category */}
+                        <div>
+                            <label
+                                htmlFor="category"
+                                className="mb-1 block text-sm font-semibold text-gray-700"
+                            >
+                                Category
+                            </label>
+
+                            <select
+                                id="category"
+                                name="category"
+                                value={filters.category}
+                                onChange={handleFilterChange}
+                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-green-700 focus:ring-1 focus:ring-green-700"
+                            >
+                                <option value="">All Categories</option>
+                                <option value="grains">Grains</option>
+                                <option value="vegetable">Vegetable</option>
+                                <option value="fruits">Fruits</option>
+                                <option value="Pulses">Pulses</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+
+                        {/* Sort */}
+                        <div>
+                            <label
+                                htmlFor="sortBy"
+                                className="mb-1 block text-sm font-semibold text-gray-700"
+                            >
+                                Sort By
+                            </label>
+
+                            <select
+                                id="sortBy"
+                                name="sortBy"
+                                value={filters.sortBy}
+                                onChange={handleFilterChange}
+                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-green-700 focus:ring-1 focus:ring-green-700"
+                            >
+                                <option value="endingSoon">Ending Soon</option>
+                                <option value="newest">Newest</option>
+                                <option value="priceLow">Price: Low to High</option>
+                                <option value="priceHigh">Price: High to Low</option>
+                            </select>
+                        </div>
+
+                    </div>
+                </div>
+
+
+
 
                 {/* Feedback */}
                 {error && (
@@ -339,25 +526,30 @@ const RunningAuctions = () => {
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                        {auctions.map((auction) => (
-                            <AuctionCard
-                                key={auction._id}
-                                auction={auction}
-                                now={now}
-                                isBuyer={isBuyer}
-                                loggedInUser={loggedInUser}
-                                bidValue={bidAmounts[auction._id]}
-                                isSubmitting={submittingId === auction._id}
-                                isBidOpen={openBidId === auction._id}
-                                onToggleBid={() =>
-                                    setOpenBidId((id) =>
-                                        id === auction._id ? null : auction._id
-                                    )
-                                }
-                                onBidChange={(value) => handleBidChange(auction._id, value)}
-                                onSubmitBid={(e) => handlePlaceBid(e, auction)}
-                            />
-                        ))}
+                        {auctions.map((auction) => {
+
+                            return (
+                                <AuctionCard
+                                    key={auction._id}
+                                    auction={auction}
+                                    now={now}
+                                    isBuyer={isBuyer}
+                                    loggedInUser={loggedInUser}
+                                    bidValue={bidAmounts[auction._id]}
+                                    isSubmitting={submittingId === auction._id}
+                                    isBidOpen={openBidId === auction._id}
+                                    onToggleBid={() =>
+                                        setOpenBidId((id) =>
+                                            id === auction._id ? null : auction._id
+                                        )
+                                    }
+                                    onBidChange={(value) =>
+                                        handleBidChange(auction._id, value)
+                                    }
+                                    onSubmitBid={(e) => handlePlaceBid(e, auction)}
+                                />
+                            );
+                        })}
                     </div>
                 )}
             </div>

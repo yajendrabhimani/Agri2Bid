@@ -1,7 +1,7 @@
 import axios from "axios"
 import { queueProcess, apiQueue } from "@/utils/queue.process"
 
-const BASE_URL = "http://localhost:3000"
+const BASE_URL = "http://localhost:7000"
 
 const api = axios.create({
   baseURL: BASE_URL,
