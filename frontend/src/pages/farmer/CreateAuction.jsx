@@ -175,7 +175,7 @@ const CreateAuction = () => {
               // onClick={() => navigate('/farmer')}
               onClick={() => {
                 handleLogout()
-                navigate('/login') 
+                navigate('/') 
               }}
               className="flex items-center gap-2 text-sm text-slate-600 hover:text-green-800"
             >

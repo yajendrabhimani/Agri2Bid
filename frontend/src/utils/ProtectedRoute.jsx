@@ -11,7 +11,9 @@ const ProtectedRoute = () => {
 
   // If not authenticated, go to login
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />
+    localStorage.removeItem('accessToken')
+    localStorage.removeItem('refreshToken')
+    return <Navigate to="/" replace />
   }
 
   // If authenticated, render the protected page

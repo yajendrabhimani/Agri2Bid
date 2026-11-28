@@ -14,7 +14,7 @@ import { startAuctionCron } from "./jobs/auctionCron.js";
 import adminRoute from "./routes/admin.route.js";
 
 const app = express()
-const port = 3000
+const port = 7000
 
 
 
@@ -29,8 +29,9 @@ app.use('/user', userRoute)
 app.use("/admin", adminRoute);
 app.use('/auction', auctionRoute)
 app.use("/uploads", express.static(process.env.UPLOAD_DIR));
-app.use(errorHandler);
 app.use("/buyer", buyerRoute);
+
+app.use(errorHandler);
 
 app.get('/', (req, res) => {
     res.send('Hello World from agri2bid!')

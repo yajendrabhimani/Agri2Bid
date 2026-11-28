@@ -52,7 +52,7 @@ const Register = () => {
             })
 
             if (response.data.success) {
-                navigate('/login')
+                navigate('/')
             } else {
                 setError(response.data.message || 'Registration failed.')
             }
@@ -191,7 +191,7 @@ const Register = () => {
                         <p className="text-center text-xs text-slate-500">
                             Already registered?{' '}
                             <Link
-                                to="/login"
+                                to="/"
                                 className="text-green-800 font-semibold hover:underline"
                             >
                                 Login

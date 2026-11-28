@@ -14,6 +14,7 @@ import {
   getViewAuction,
   updateAuction,
   deleteAuction,
+  getAuctionById,
 } from "../controller/auction.controller.js";
 
 
@@ -44,6 +45,7 @@ auctionRoute.post(
   placeBid
 );
 
+auctionRoute.get("/:auctionId", checkToken, checkRole("buyer", "farmer"), getAuctionById)
 
 //farmer dashboard........................
 
