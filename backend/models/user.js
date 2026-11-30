@@ -20,10 +20,10 @@ const userSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum: ["farmer", "buyer", "admin"],
-        required: true,
-    },
-
+        enum:["farmer", "buyer", "admin"],
+        require:true,
+    }
+   
 
 })
 export const User = mongoose.model("User", userSchema)

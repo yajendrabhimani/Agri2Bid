@@ -21,6 +21,11 @@ export const getAdminDashboardStats = async (req, res) => {
 
         const now = new Date();
 
+        const ongoingAuctions = await Auction.countDocuments({
+            isDeleted: { $ne: true },
+            auctionEndTime: { $gt: now },
+        });
+
         const istNow = new Date(
             now.toLocaleString("en-US", {
                 timeZone: "Asia/Kolkata",
@@ -74,6 +79,7 @@ export const getAdminDashboardStats = async (req, res) => {
         return res.status(200).json({
             success: true,
             dashboard: {
+                ongoing: ongoingAuctions,
                 totalAuctions,
                 registeredFarmers,
                 registeredBuyers,

@@ -2,17 +2,34 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Button, Input } from '@base-ui/react'
 import { Eye, EyeOff } from 'lucide-react'
-import React from 'react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import logo from '../assets/logo.png'
 import api from '@/api/axios'
 import { useAuth } from '@/context/AuthContext'
+import { getDashboardPath } from '@/utils/roleRedirect'
+import { getApiError } from '@/utils/apiError'
+
+import { isEmailFormatValid } from '@/utils/validator'
+
+const inputClass = (hasError, extra = '') =>
+  `h-8 text-sm px-3 ${extra} border rounded-sm focus:outline-none focus:ring-0 focus-visible:ring-0 ${hasError
+    ? 'border-red-500 hover:border-red-500 focus:border-red-600 focus-visible:border-red-500'
+    : 'border-gray-300 hover:border-green-500 focus:border-green-600 focus-visible:border-green-500'
+  }`
+
+const FieldError = ({ id, message }) =>
+  message ? (
+    <p id={id} role="alert" className="text-[11px] leading-snug text-red-600">
+      {message}
+    </p>
+  ) : null
 
 const Login = () => {
 
   const navigate = useNavigate()
+  const location = useLocation()
 
   const { login } = useAuth()
 
@@ -21,40 +38,84 @@ const Login = () => {
     password: ""
   })
 
-  const handleLogin = async (e) => {
+  const [fieldErrors, setFieldErrors] = useState({})
+  const [formError, setFormError] = useState('')
+  const [loading, setLoading] = useState(false)
 
-    // very important to have an preventDefault()
-    // becuase it will protect us from uncommon behaviour of form submitting and console
+  // set by the Register page after a successful sign-up
+  const justRegistered = location.state?.registered
+
+  // quick checks before calling the server
+  const validate = () => {
+    const errors = {}
+
+    if (!user.email.trim()) errors.email = 'Email is required.'
+    else if (!isEmailFormatValid(user.email)) errors.email = 'Enter a valid email address.'
+
+    if (!user.password) errors.password = 'Password is required.'
+
+    return errors
+  }
+
+  const handleLogin = async (e) => {
     e.preventDefault()
+    setFormError('')
+
+    const errors = validate()
+    setFieldErrors(errors)
+
+    if (errors.email || errors.password) {
+      document.getElementById(errors.email ? 'email' : 'password')?.focus()
+      return
+    }
 
     try {
+      setLoading(true)
 
-      const response = await api.post('/user/login-user', { email: user.email.trim(), password: user.password })
+      const response = await api.post('/user/login-user', {
+        email: user.email.trim().toLowerCase(),
+        password: user.password,
+      })
 
-      localStorage.setItem("accessToken", response.data.accessToken)
-      localStorage.setItem("refreshToken", response.data.refreshToken)
-      localStorage.setItem("user", JSON.stringify(response.data.user));
+      const { accessToken, refreshToken, user: loggedInUser } = response.data
 
-      login()
-      if (response.data.user.role === "farmer") {
-        navigate("/farmer/create-auction");
+      localStorage.setItem('accessToken', accessToken)
+      localStorage.setItem('refreshToken', refreshToken)
+
+      // saves user + role in localStorage AND in context
+      login(loggedInUser)
+
+      // straight to their own dashboard
+      navigate(getDashboardPath(loggedInUser.role), { replace: true })
+    } catch (error) {
+      const serverErrors = error.response?.data?.errors
+
+      if (serverErrors) {
+        setFieldErrors(serverErrors)
+      } else {
+        setFormError(getApiError(error, 'Login failed. Please try again.'))
       }
-      else if (response.data.user.role === "buyer") {
-        navigate("/auctions");
+
+      // wrong credentials: clear the password so it can be typed again
+      if (error.response?.status === 401) {
+        setUser((prev) => ({ ...prev, password: '' }))
+        document.getElementById('password')?.focus()
       }
-    }
-    catch (error) {
-      console.log("error in login: ", error.response)
+    } finally {
+      setLoading(false)
     }
   }
 
   const handleChange = (e) => {
-    // this is because when suppose user is entering the "email" but by mistake he type "e" instade of "b"
-    // then at that time this funciton will still have past characters or value we can say 
+    // keeps the old values and changes only the field being typed in
     setUser((prevDetails) => ({
       ...prevDetails,
       [e.target.name]: e.target.value
     }))
+
+    // typing again clears the old messages
+    setFormError('')
+    setFieldErrors((prev) => ({ ...prev, [e.target.name]: '' }))
   }
 
   const [showPassword, setShowPassword] = useState(false)
@@ -80,7 +141,14 @@ const Login = () => {
         </CardHeader>
 
         <CardContent className="pb-5">
-          <form onSubmit={handleLogin} className="grid gap-3" >
+          {/* noValidate: our own messages are shown instead of the browser's pop-ups */}
+          <form onSubmit={handleLogin} className="grid gap-3" noValidate>
+
+            {justRegistered && !formError && (
+              <p className="text-xs text-green-700" role="status">
+                Account created. Please log in.
+              </p>
+            )}
 
             <div className="grid gap-1">
               <Label htmlFor="email" className="text-xs text-slate-500">
@@ -90,11 +158,15 @@ const Login = () => {
                 id="email"
                 type="email"
                 name="email"
+                value={user.email}
                 onChange={handleChange}
-                className=" h-8 text-sm px-3  border border-gray-300 hover:border-green-500 focus:border-green-600 focus:outline-none focus:ring-0 focus-visible:ring-0 focus-visible:border-green-500 rounded-sm"
+                className={inputClass(fieldErrors.email, 'w-full')}
+                aria-invalid={!!fieldErrors.email}
+                aria-describedby={fieldErrors.email ? 'email-error' : undefined}
                 required
-                autoComplete='new-email'
+                autoComplete='email'
               />
+              <FieldError id="email-error" message={fieldErrors.email} />
             </div>
 
             <div className="grid gap-1">
@@ -107,28 +179,41 @@ const Login = () => {
                   id="password"
                   type={showPassword ? "text" : "password"}
                   name="password"
+                  value={user.password}
                   onChange={handleChange}
-                  className=" h-8 w-46 text-sm px-3 border border-gray-300 hover:border-green-600 focus:green-blue-800 focus:outline-none focus:ring-0 focus-visible:ring-0 focus-visible:border-green-500 rounded-sm"
+                  className={inputClass(fieldErrors.password, 'w-full pr-9')}
+                  aria-invalid={!!fieldErrors.password}
+                  aria-describedby={fieldErrors.password ? 'password-error' : undefined}
                   required
-                  autoComplete='new-password'
+                  autoComplete='current-password'
                 />
 
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+              <FieldError id="password-error" message={fieldErrors.password} />
 
             </div>
 
+            {/* wrong password, server down, too many attempts... */}
+            {formError && (
+              <p className="text-xs text-red-600" role="alert">
+                {formError}
+              </p>
+            )}
+
             <Button
               type="submit"
-              className="w-full h-9 mt-2 bg-green-800 hover:bg-green-900 text-sm text-white rounded-sm"
+              disabled={loading}
+              className="w-full h-9 mt-2 bg-green-800 hover:bg-green-900 text-sm text-white rounded-sm disabled:opacity-60"
             >
-              Login
+              {loading ? 'Logging in...' : 'Login'}
             </Button>
 
             <p className="text-center text-xs text-slate-500">

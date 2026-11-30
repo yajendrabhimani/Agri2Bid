@@ -770,7 +770,7 @@ const Home = () => {
                         </Link>
 
                         <Link
-                            to="/running-auctions"
+                            to="/auctions"
                             className={`inline-flex items-center justify-center rounded-full border-2 border-white/80 px-7 py-[10px] text-lg font-semibold text-white transition hover:bg-white hover:text-[#173223] ${lightFocus}`}
                         >
                             {t.start_buying}
@@ -989,7 +989,7 @@ const Home = () => {
                             </Link>
 
                             <Link
-                                to="/running-auctions"
+                                to="/auctions"
                                 className={`inline-flex items-center justify-center rounded-full border-2 border-white/80 px-7 py-[10px] text-lg font-semibold text-white transition hover:bg-white hover:text-[#173223] ${lightFocus}`}
                             >
                                 {t.start_buying}

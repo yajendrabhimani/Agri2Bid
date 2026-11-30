@@ -30,12 +30,19 @@ app.use("/admin", adminRoute);
 app.use('/auction', auctionRoute)
 app.use("/uploads", express.static(process.env.UPLOAD_DIR));
 app.use("/buyer", buyerRoute);
+app.use("/admin", adminRoute);
 
 app.use(errorHandler);
 
 app.get('/', (req, res) => {
     res.send('Hello World from agri2bid!')
 })
+
+app.use(cors({
+    origin: (origin, cb) =>
+        cb(null, !origin || /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+):5173$/.test(origin)),
+    credentials: true,
+}));
 
 app.listen(port, () => {
     console.log(`Example app listening on port ${port}`)

@@ -1,46 +1,46 @@
-import { createContext, useContext, useEffect, useState } from 'react'
-
-// by making the CONTEXT we are storing the user Login information ONCE and let every componet use it as a authentication
-// otherwise we need to use localStorage.getItem() in every component
+// src/context/AuthContext.jsx
+import { createContext, useContext, useState } from 'react'
 
 export const AuthContext = createContext(null)
 
+// Read the saved session ONCE, synchronously, so there is no "loading" flash.
+// A session is valid only if we have BOTH a token and a user with a role.
+const readSession = () => {
+  try {
+    const token = localStorage.getItem('accessToken')
+    const user = JSON.parse(localStorage.getItem('user'))
+    if (token && user?.role) return user
+  } catch {
+    // corrupted localStorage -> treat as logged out
+  }
+  return null
+}
 
-// creating the AuthProvider in which we will store all the information
 export const AuthProvider = ({ children }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [isLoading, setIsLoading] = useState(true)
+  const [user, setUser] = useState(readSession)
 
-  useEffect(() => {
-    const accessToken = localStorage.getItem('accessToken')
-
-    if (accessToken) {
-      // This only checks whether a token exists.
-      // The backend must verify its validity.
-      setIsAuthenticated(true)
-    } else {
-      setIsAuthenticated(false)
-    }
-
-    setIsLoading(false)
-  }, [])
-
-  const login = () => {
-    setIsAuthenticated(true)
+  // Call this from Login.jsx after the API says the login worked.
+  const login = (userData) => {
+    localStorage.setItem('user', JSON.stringify(userData))
+    setUser(userData)
   }
 
   const logout = () => {
     localStorage.removeItem('accessToken')
     localStorage.removeItem('refreshToken')
-    localStorage.removeItem("user") 
-    setIsAuthenticated(false)
+    localStorage.removeItem('user')
+    setUser(null)
   }
 
   return (
-
-    // here value="" <- is the data that we wanted to share with every component
     <AuthContext.Provider
-      value={{ isAuthenticated, isLoading, login, logout, }}
+      value={{
+        user,
+        role: user?.role ?? null,
+        isAuthenticated: !!user,
+        login,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>
