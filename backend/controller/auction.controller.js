@@ -3,6 +3,7 @@ import { Auction } from "../models/auction.js";
 import { createAuctionSchema } from "../zodValidation/auction.zod.js";
 import { createError } from "../utils/error.js";
 import { BidHistory } from "../models/bidHistory.js";
+import mongoose from "mongoose";
 
 export const createAuction = async (req, res) => {
   try {

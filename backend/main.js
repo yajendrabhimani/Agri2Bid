@@ -26,6 +26,7 @@ app.use(cors())
 
 
 app.use('/user', userRoute)
+app.use("/admin", adminRoute);
 app.use('/auction', auctionRoute)
 app.use("/uploads", express.static(process.env.UPLOAD_DIR));
 app.use("/buyer", buyerRoute);
