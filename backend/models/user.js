@@ -20,7 +20,7 @@ const userSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum:["farmer", "buyer"],
+        enum:["farmer", "buyer", "admin"],
         require:true,
     }
    

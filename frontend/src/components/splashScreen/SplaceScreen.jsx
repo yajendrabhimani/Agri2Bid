@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import '../../components/splashScreen/splash_screen.css';
 
-const MIN_MS = 3300;  // shortest time the animation stays on screen
+const MIN_MS = 2500;  // shortest time the animation stays on screen
 const EXIT_MS = 700;  // must match the CSS fade-out duration
 
 export default function SplashScreen({ onFinish }) {

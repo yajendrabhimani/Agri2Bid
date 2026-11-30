@@ -239,7 +239,8 @@ const BuyerDashboard = () => {
                     <Link to="/" className={navLink}>
                         <FaHome size={18} />
                         Home
-                    </Link>
+                    </Link> 
+                    
 
                     <Link to="/auctions" className={navLink}>
                         <FaSeedling size={18} />
@@ -325,7 +326,7 @@ const BuyerDashboard = () => {
                             </button>
 
                             <Link
-                                to="/running-auctions"
+                                to="/auctions"
                                 className="inline-flex items-center gap-1 rounded-md bg-[#2c5f41] px-3 py-1.5 text-[13px] font-medium text-white transition hover:bg-green-900"
                             >
                                 <FaPlus size={11} />

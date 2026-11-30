@@ -1,22 +1,24 @@
+// src/utils/ProtectedRoute.jsx
 import { Navigate, Outlet } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
+import { getDashboardPath } from '@/utils/roleRedirect'
 
-const ProtectedRoute = () => {
-  const { isAuthenticated, isLoading } = useAuth()
+// <ProtectedRoute />                          -> any logged-in user
+// <ProtectedRoute allowedRoles={['farmer']} /> -> only farmers
+const ProtectedRoute = ({ allowedRoles }) => {
+  const { isAuthenticated, role } = useAuth()
 
-  // Wait until authentication has been checked
-  if (isLoading) {
-    return <div>Checking authentication...</div>
-  }
-
-  // If not authenticated, go to login
+  // 1. not logged in -> login page
   if (!isAuthenticated) {
-    localStorage.removeItem('accessToken')
-    localStorage.removeItem('refreshToken')
-    return <Navigate to="/" replace />
+    return <Navigate to="/login" replace />
   }
 
-  // If authenticated, render the protected page
+  // 2. logged in but wrong role -> send them to THEIR OWN dashboard
+  if (allowedRoles && !allowedRoles.includes(role)) {
+    return <Navigate to={getDashboardPath(role)} replace />
+  }
+
+  // 3. allowed
   return <Outlet />
 }
 
