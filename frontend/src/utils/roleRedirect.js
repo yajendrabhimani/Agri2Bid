@@ -8,6 +8,9 @@ export const getDashboardPath = (role) => {
     case 'buyer':
       return '/buyer/dashboard'
 
+    case 'admin':
+        return '/admin/dashboard'
+
     default:
       return '/'
   }

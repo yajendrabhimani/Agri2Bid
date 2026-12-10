@@ -1,9 +1,13 @@
-import { Link } from "react-router-dom";
-import { RefreshCw, Leaf, MapPin } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { RefreshCw, Leaf, MapPin, ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useState, useRef } from "react";
 
 import api from "@/api/axios";
 import { FaUserCircle } from "react-icons/fa";
+import BackButton from "@/components/backButton/BackButton";
+import { Button } from "@base-ui/react";
+import { useAuth } from "@/context/AuthContext";
+import { getDashboardPath } from "@/utils/roleRedirect";
 
 /* ---------- helpers ---------- */
 const formatEndDate = (endTime) => {
@@ -229,6 +233,10 @@ const RunningAuctions = () => {
     const [now, setNow] = useState(Date.now());
     const [activeTab, setActiveTab] = useState("ongoing");
 
+    const navigate = useNavigate();
+    const location = useLocation();
+    const { role } = useAuth();
+
     const [filters, setFilters] = useState({
         name: "",
         category: "",
@@ -421,6 +429,18 @@ const RunningAuctions = () => {
 
 
 
+                <div className="flex mb-2">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            navigate(getDashboardPath(role));
+                        }}
+                        className="inline-flex items-center gap-2 rounded-lg bg-green-800 px-5 py-3 text-white hover:bg-green-900"
+                    >
+                        <ArrowLeft size={18} />
+                        Back to Dashboard
+                    </button>
+                </div>
                 {/* Search and filters */}
                 <div className="mb-6 rounded-xl  bg-white p-4 shadow-sm">
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

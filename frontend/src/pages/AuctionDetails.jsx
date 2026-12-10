@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ChevronLeft, ChevronRight, Leaf } from "lucide-react";
 import api from "../api/axios";
 import { Button } from "@base-ui/react";
+import { getMinIncrement, getMinimumBid, validateBidAmount } from "../utils/bidIncrement";
 
 /* ---------- helpers ---------- */
 
@@ -93,7 +94,7 @@ export default function AuctionDetails() {
 
   let loggedInUser = null;
   try {
-  loggedInUser = JSON.parse(localStorage.getItem("user") || "null");
+    loggedInUser = JSON.parse(localStorage.getItem("user") || "null");
   } catch {
     loggedInUser = null;
   }
@@ -213,15 +214,13 @@ export default function AuctionDetails() {
     event.preventDefault();
     setMessage("");
 
+    // const amount = Number(bidAmount);
+
     const amount = Number(bidAmount);
 
-    if (!Number.isFinite(amount) || amount <= Number(currentBid)) {
-      setMessage(`Your bid must be greater than ${money(currentBid)}.`);
-      return;
-    }
-
-    if (auctionEnded) {
-      setMessage("This auction has ended.");
+    const problem = validateBidAmount(amount, currentBid);
+    if (problem) {
+      setMessage(problem);
       return;
     }
 
@@ -236,10 +235,8 @@ export default function AuctionDetails() {
       // Refresh auction + recent bids
       await fetchAuction();
     } catch (err) {
-      setMessage(
-        err.response?.data?.message ||
-        "Unable to place your bid. Please try again."
-      );
+      setMessage(err.response?.data?.message || "Unable to place your bid. Please try again.");
+      await fetchAuction();
     } finally {
       setPlacingBid(false);
     }
@@ -283,7 +280,8 @@ export default function AuctionDetails() {
     );
   }
 
-  const minimumBid = Number(currentBid) + 1;
+  const increment = getMinIncrement(currentBid);
+  const minimumBid = getMinimumBid(currentBid);
 
   return (
     <div className="min-h-screen bg-[#e3efdf] px-4 pb-10 pt-6 sm:px-8">
@@ -555,8 +553,11 @@ export default function AuctionDetails() {
                   </div>
 
                   <p className="mt-2 text-xs text-gray-500">
-                    Minimum bid: {money(minimumBid)}
+                    Minimum bid: {""}
+                    <span className="font-semibold text-gray-700">{money(minimumBid)}</span>{" "}
+                    ({money(increment)} more than the current price)
                   </p>
+                  {/* <p className="mt-1 text-[11px] leading-snug text-gray-400">{BID_RULE_TEXT}</p> */}
 
                   <button
                     type="submit"

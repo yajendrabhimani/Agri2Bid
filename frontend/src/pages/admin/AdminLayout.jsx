@@ -1,5 +1,5 @@
 // src/pages/admin/AdminLayout.jsx
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { LogOut } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
@@ -14,6 +14,7 @@ const NAV = [
 // `actions` = extra buttons for the right side of the bar (optional).
 const AdminLayout = ({ actions, children }) => {
     const { logout } = useAuth();
+    const navigate = useNavigate()
 
     return (
         <div className="min-h-screen bg-[#f1f6ee]">
@@ -21,7 +22,7 @@ const AdminLayout = ({ actions, children }) => {
                 <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8">
                     <div className="flex items-center gap-6">
                         <div className="flex items-center gap-3">
-                            <img src={logo} alt="Agri2Bid" className="h-9 w-9 object-contain" />
+                            <img src={logo} alt="Agri2Bid" onClick={() => navigate("/")} className="h-17 w-17 object-contain hover:cursor-pointer" />
                             <div className="leading-tight">
                                 <p className="text-sm font-bold text-green-900">Agri2Bid</p>
                                 <p className="text-xs text-gray-500">Admin panel</p>

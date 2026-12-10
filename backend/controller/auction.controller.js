@@ -3,7 +3,7 @@ import { Auction } from "../models/auction.js";
 import { createAuctionSchema } from "../zodValidation/auction.zod.js";
 import { createError } from "../utils/error.js";
 import { BidHistory } from "../models/bidHistory.js";
-import mongoose from "mongoose";
+import { validateBidAmount } from "../utils/bidIncrement.js";
 
 export const createAuction = async (req, res) => {
   try {
@@ -14,6 +14,7 @@ export const createAuction = async (req, res) => {
 
 
     const result = createAuctionSchema.safeParse(req.body);
+    console.log(result)
 
     if (!result.success) {
       throw createError(400, "Invalid crop details");
@@ -140,16 +141,13 @@ export const getRunningAuctions = async (req, res) => {
 
 
 
+
 export const placeBid = async (req, res) => {
   try {
-
-
-    //get auction id bid amount and auth user id
+    // get auction id, bid amount and the logged-in buyer
     const { auctionId } = req.params;
     const amount = Number(req.body.amount);
     const buyerId = req.user.userId;
-
-
 
     if (!Number.isFinite(amount) || amount <= 0) {
       throw createError(400, "Please enter a valid bid amount");
@@ -165,9 +163,6 @@ export const placeBid = async (req, res) => {
       throw createError(404, "Auction not found");
     }
 
-    console.log("Auction found:", auction._id);
-
-
     // Check whether the auction is still running
     if (
       auction.status !== "active" ||
@@ -176,79 +171,70 @@ export const placeBid = async (req, res) => {
       throw createError(400, "This auction is no longer running");
     }
 
-
-    // Find the latest bid placed in this auction
-    const lastBid = await BidHistory.findOne({
-      auction: auctionId,
-    }).sort({ createdAt: -1 });
-
     // Prevent consecutive bids from the same buyer
-    if (
-      lastBid &&
-      lastBid.buyer.toString() === buyerId.toString()
-    ) {
-      throw createError(
-        400,
-        "Please wait until another buyer places a bid"
-      );
-    }
-    // Find the highest existing bid
-
-    const bidHistory = await Bid.findOne({ auction: auctionId });
-
-    const highestBid = bidHistory?.bids?.[0];
-
-    // calculate new bid amount if bid exist 
-    const minimumBid = highestBid
-      ? highestBid.amount
-      : auction.startingPrice;
-
-    console.log("Existing bid history:", bidHistory);
-
-
-    // check new amount is gt or not
-    if (amount <= minimumBid) {
-      throw createError(400, `Your bid must be greater than ${minimumBid}`);
-    }
-
-    // Save the new bid
-    const updatedBidHistory = await Bid.findOneAndUpdate(
-      { auction: auctionId },
-      {
-        $push: {
-          bids: {
-            $each: [{
-              buyer: buyerId,
-              amount: amount,
-              createdAt: new Date(),
-            }],
-            $sort: { amount: -1 },
-            $slice: 5,
-          },
-        },
-
-        $inc: {
-          totalBids: 1,
-        },
-      },
-      {
-
-        returnDocument: "after",
-        upsert: true,
-        runValidators: true,
-      }
-
-    );
-
-    // Save every accepted bid in complete bidding history
-    const newBidHistory = await BidHistory.create({
-      auction: auctionId,
-      buyer: buyerId,
-      amount: amount,
+    const lastBid = await BidHistory.findOne({ auction: auctionId }).sort({
+      createdAt: -1,
     });
 
-    console.log("New bid history record:", newBidHistory);
-    console.log("Updated bid history:", updatedBidHistory);
+    if (lastBid && lastBid.buyer.toString() === buyerId.toString()) {
+      throw createError(400, "Please wait until another buyer places a bid");
+    }
+
+    // Current highest bid. The Bid document keeps the top bids sorted, highest first.
+    const bidDoc = await Bid.findOne({ auction: auctionId });
+    const topAmount = bidDoc?.bids?.[0]?.amount; // undefined while there are no bids
+    const currentPrice = topAmount ?? auction.startingPrice;
+
+    // NEW: minimum raise rule (₹100, ₹200 above ₹20,000, ₹500 above ₹40,000)
+    const problem = validateBidAmount(amount, currentPrice);
+    if (problem) {
+      throw createError(400, problem);
+    }
+
+    const update = {
+      $push: {
+        bids: {
+          $each: [{ buyer: buyerId, amount, createdAt: new Date() }],
+          $sort: { amount: -1 },
+          $slice: 5,
+        },
+      },
+      $inc: { totalBids: 1 },
+    };
+
+    // NEW: the update only succeeds if the top bid is STILL the one we just checked against.
+    // If another buyer bid in the meantime, nothing is written and we ask the buyer to retry.
+    const filter =
+      topAmount === undefined
+        ? { auction: auctionId, "bids.0": { $exists: false } } // first bid
+        : { auction: auctionId, "bids.0.amount": topAmount };
+
+    let updatedBidHistory;
+    try {
+      updatedBidHistory = await Bid.findOneAndUpdate(filter, update, {
+        returnDocument: "after",
+        upsert: topAmount === undefined,
+        runValidators: true,
+      });
+    } catch (error) {
+      // two "first bids" at the same moment (needs a unique index on Bid.auction)
+      if (error.code === 11000) updatedBidHistory = null;
+      else throw error;
+    }
+
+    if (!updatedBidHistory) {
+      throw createError(
+        409,
+        "Someone just placed a higher bid. Please check the new price and try again."
+      );
+    }
+
+    // Save every accepted bid in the complete bidding history
+    await BidHistory.create({
+      auction: auctionId,
+      buyer: buyerId,
+      amount,
+    });
 
     return res.status(201).json({
       success: true,
