@@ -15,6 +15,7 @@ import api from "@/api/axios";
 import { useAuth } from "@/context/AuthContext";
 import AdminLayout from "./AdminLayout";
 import { Donut, Sparkline, WeeklyTrend } from "./AdminCharts";
+import BackButton from "@/components/backButton/BackButton";
 
 // Change this if your admin router is mounted on a different path
 const STATS_URL = "/admin/dashboard/stats";
@@ -137,7 +138,7 @@ const AdminDashboard = () => {
     const trends = stats?.weeklyAuctionTrends ?? [];
     const todayIdx = Math.max(0, trends.findIndex((d) => d.day === todayName));
     const weekTotal = trends.reduce((s, d) => s + d.total, 0);
-    const firstName = user?.name?.split(" ")[0] || "Admin";
+    const firstName = "Admin";
     const status = stats?.auctionStatus; // optional (see backend note)
 
     const headerActions = (

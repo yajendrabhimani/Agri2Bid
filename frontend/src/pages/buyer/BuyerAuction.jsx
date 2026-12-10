@@ -13,6 +13,7 @@ import {
 } from "react-icons/fa";
 
 import api from "@/api/axios";
+import { useAuth } from "@/context/AuthContext";
 
 // Format currency
 const money = (value) => {
@@ -86,6 +87,7 @@ const BuyerDashboard = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const { logout } = useAuth() 
 
     // Get logged-in buyer
     const [buyerId] = useState(() => {
@@ -173,9 +175,7 @@ const BuyerDashboard = () => {
     }, [fetchDashboard]);
 
     const handleLogout = () => {
-        localStorage.removeItem("user");
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("refreshToken");
+        logout()
         navigate("/");
     };
 
@@ -389,7 +389,7 @@ const BuyerDashboard = () => {
 
                             {activeTab === "active" && (
                                 <Link
-                                    to="/running-auctions"
+                                    to="/auctions"
                                     className="mt-5 inline-flex rounded-md bg-[#2c5f41] px-5 py-2 text-sm font-semibold text-white hover:bg-green-900"
                                 >
                                     Explore Auctions

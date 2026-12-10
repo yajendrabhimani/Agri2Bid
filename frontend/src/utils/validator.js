@@ -14,7 +14,7 @@ const DOMAIN_TYPOS = {
     "gmal.com": "gmail.com", "gamil.com": "gmail.com", "gmail.co": "gmail.com",
     "gmail.cm": "gmail.com", "gmail.con": "gmail.com", "gnail.com": "gmail.com",
     "gmaill.com": "gmail.com", "gmil.com": "gmail.com", "gail.com": "gmail.com",
-    "gmeil.com": "gmail.com",
+    "gmeil.com": "gmail.com", "gma.com": "gmail.com",
     "yaho.com": "yahoo.com", "yahooo.com": "yahoo.com", "yhoo.com": "yahoo.com",
     "yahoo.con": "yahoo.com",
     "hotmial.com": "hotmail.com", "hotmal.com": "hotmail.com", "hotmail.con": "hotmail.com",

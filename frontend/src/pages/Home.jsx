@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import logo from '../assets/logo.png'
 import {
     FaGavel,
@@ -25,6 +25,9 @@ import {
     FaPhoneAlt,
     FaMapMarkerAlt,
 } from "react-icons/fa";
+import { useAuth } from '@/context/AuthContext'
+import { getDashboardPath } from '@/utils/roleRedirect'
+
 
 /* ------------------------------------------------------------------ */
 /* Text (English is the fallback for anything missing in hi / gu)      */
@@ -551,7 +554,10 @@ const Home = () => {
     const [menuOpen, setMenuOpen] = useState(false);
     const [openFaq, setOpenFaq] = useState(0);
     const [scrolled, setScrolled] = useState(false);
+
+    const { isAuthenticated, role, logout } = useAuth()
     const [active, setActive] = useState("home");
+    const navigate = useNavigate()
 
     const [featRef, featIn] = useInView();
     const [howRef, howIn] = useInView();
@@ -619,15 +625,19 @@ const Home = () => {
         }
     };
 
+
     const navItems = [
         [t.nav_home, "#home"],
         [t.nav_features, "#features"],
         [t.nav_how, "#how-it-works"],
-        [t.nav_subsidy, "/subsidy"],
-        [t.nav_weather, "/weather"],
-    ];
+        ["Dashboard", isAuthenticated ? getDashboardPath(role) : "/login"],
+    ]
 
     const headingBase = "!font-bold !leading-tight !text-[#17261d]";
+
+    const mobileNavItems = isAuthenticated
+        ? [...navItems, ["Logout", null]]
+        : [...navItems, [t.login, "/login"]]
 
     return (
         <div className="font-['Baloo_Bhai_2','Baloo_2',sans-serif] leading-relaxed text-[#55655b]">
@@ -685,12 +695,30 @@ const Home = () => {
                             />
                         </label>
 
-                        <Link
-                            to="/login"
-                            className={`hidden rounded-full bg-[#2c5f41] px-5 py-1.5 text-lg font-semibold text-white transition hover:bg-[#173223] sm:inline-block ${focusRing}`}
-                        >
-                            {t.login}
-                        </Link>
+                        {isAuthenticated ? (
+                            <div className="hidden items-center gap-2 sm:flex">
+                                {/* <Link
+                                    to={getDashboardPath(role)}
+                                    className={`rounded-full border border-[#2c5f41] px-5 py-1.5 text-lg font-semibold text-[#2c5f41] transition hover:bg-[#e8f3e8] ${focusRing}`}
+                                >
+                                    Dashboard
+                                </Link> */}
+
+                                <button
+                                    onClick={logout}
+                                    className={`rounded-full bg-[#2c5f41] px-5 py-1.5 text-lg font-semibold text-white transition hover:bg-[#173223] ${focusRing}`}
+                                >
+                                    Logout
+                                </button>
+                            </div>
+                        ) : (
+                            <Link
+                                to="/login"
+                                className={`hidden rounded-full bg-[#2c5f41] px-5 py-1.5 text-lg font-semibold text-white transition hover:bg-[#173223] sm:inline-block ${focusRing}`}
+                            >
+                                {t.login}
+                            </Link>
+                        )}
 
                         <button
                             onClick={() => setMenuOpen((o) => !o)}
@@ -706,15 +734,31 @@ const Home = () => {
                 {menuOpen && (
                     <div className="border-t border-[#e3ece3] bg-white lg:hidden">
                         <ul className="mx-auto flex max-w-6xl flex-col px-5 py-2">
-                            {[...navItems, [t.login, "/login"]].map(([label, href]) => (
-                                <li key={label} className="border-b border-[#f0f4f0] last:border-b-0">
-                                    <NavAnchor
-                                        href={href}
-                                        onClick={() => setMenuOpen(false)}
-                                        className="block py-3 text-lg font-medium text-[#3f4f45]"
-                                    >
-                                        {label}
-                                    </NavAnchor>
+
+                            {mobileNavItems.map(([label, href]) => (
+                                <li
+                                    key={label}
+                                    className="border-b border-[#f0f4f0] last:border-b-0"
+                                >
+                                    {label === "Logout" ? (
+                                        <button
+                                            onClick={() => {
+                                                logout()
+                                                setMenuOpen(false)
+                                            }}
+                                            className="block w-full py-3 text-left text-lg font-medium text-[#3f4f45]"
+                                        >
+                                            Logout
+                                        </button>
+                                    ) : (
+                                        <NavAnchor
+                                            href={href}
+                                            onClick={() => setMenuOpen(false)}
+                                            className="block py-3 text-lg font-medium text-[#3f4f45]"
+                                        >
+                                            {label}
+                                        </NavAnchor>
+                                    )}
                                 </li>
                             ))}
                         </ul>
@@ -775,6 +819,13 @@ const Home = () => {
                         >
                             {t.start_buying}
                         </Link>
+
+                        {/* <Link
+                            to={`/admin/auctions/${auction._id}`}
+                            state={{ from: "/admin/dashboard" }}
+                        >
+                            View Auction
+                        </Link> */}
                     </div>
 
                     <div className="mt-16">
