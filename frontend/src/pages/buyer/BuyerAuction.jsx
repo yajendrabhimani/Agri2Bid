@@ -14,6 +14,7 @@ import {
 
 import api from "@/api/axios";
 import { useAuth } from "@/context/AuthContext";
+import logo from '@/assets/logo-white.png'
 
 // Format currency
 const money = (value) => {
@@ -65,11 +66,11 @@ const getAuctionResult = (auction, buyerId) => {
 
 // Badge colors (same palette as farmer dashboard)
 const badgeStyles = {
-    "Highest Bid": "bg-[#b9f6c8] text-[#2e7d32]",
-    Won: "bg-[#b9f6c8] text-[#2e7d32]",
-    Outbid: "bg-[#f5a9a9] text-[#8a1c1c]",
-    Lost: "bg-[#f5a9a9] text-[#8a1c1c]",
-    Ended: "bg-gray-200 text-gray-700",
+    "Highest Bid": "bg-[#b9f6c8] text-[#1b5e20] rounded-full",
+    Won: "bg-[#b9f6c8] text-[#2e7d32] rounded-full",
+    Outbid: "bg-[#f5a9a9] text-[#8a1c1c] rounded-[15px]",
+    Lost: "bg-[#f5a9a9] text-[#8a1c1c] rounded-full",
+    Ended: "bg-gray-200 text-gray-700 rounded-full",
 };
 
 const BuyerDashboard = () => {
@@ -87,7 +88,7 @@ const BuyerDashboard = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [sidebarOpen, setSidebarOpen] = useState(false);
-    const { logout } = useAuth() 
+    const { logout } = useAuth()
 
     // Get logged-in buyer
     const [buyerId] = useState(() => {
@@ -223,9 +224,11 @@ const BuyerDashboard = () => {
                     }`}
             >
                 <div className="relative text-center">
-                    <h1 className="!text-4xl font-bold tracking-wider leading-[30px]">
-                        Agri2Bid
-                    </h1>
+                    <img
+                        src={logo}
+                        alt="Agri2Bid Logo"
+                        className="w-26 h-26 mx-auto object-contain"
+                    />
 
                     <button
                         onClick={() => setSidebarOpen(false)}
@@ -239,22 +242,22 @@ const BuyerDashboard = () => {
                     <Link to="/" className={navLink}>
                         <FaHome size={18} />
                         Home
-                    </Link> 
-                    
+                    </Link>
+
 
                     <Link to="/auctions" className={navLink}>
                         <FaSeedling size={18} />
                         Explore Auctions
                     </Link>
 
-                    <a
+                    {/* <a
                         href="#my-bids"
                         onClick={() => setSidebarOpen(false)}
                         className={navLink}
                     >
                         <FaGavel size={17} />
                         My Bids
-                    </a>
+                    </a> */}
 
                     <button
                         onClick={handleLogout}
@@ -475,7 +478,7 @@ const BuyerDashboard = () => {
                                                 <td className="px-4">
                                                     <Link
                                                         to={`/auction/${auction._id}`}
-                                                        className="inline-block rounded bg-[#b9f6c8] px-3 py-1 text-[13px] text-black"
+                                                        className="inline-block rounded bg-[#b9f6c8] px-3 py-1 text-[13px] text-black hover:bg-green-300"
                                                     >
                                                         View
                                                     </Link>

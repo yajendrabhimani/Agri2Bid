@@ -90,7 +90,7 @@ const CreateAuction = () => {
   }
 
   const handleLogout = () => {
-    localStorage.removeItem("accessToken")
+  localStorage.removeItem("accessToken")
     localStorage.removeItem("refreshToken")
     return 
   }
@@ -174,8 +174,7 @@ const CreateAuction = () => {
               type="button"
               // onClick={() => navigate('/farmer')}
               onClick={() => {
-                handleLogout()
-                navigate('/') 
+                navigate('/farmer/dashboard')
               }}
               className="flex items-center gap-2 text-sm text-slate-600 hover:text-green-800"
             >
