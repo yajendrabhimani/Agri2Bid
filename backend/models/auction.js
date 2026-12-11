@@ -54,6 +54,11 @@ const auctionSchema = new mongoose.Schema(
             min: 0.01,
         },
 
+        currentBid: {
+            type: Number,
+            default: 0
+        },
+
         location: {
             type: String,
             required: true,
@@ -96,6 +101,11 @@ const auctionSchema = new mongoose.Schema(
         },
 
         winningBid: {
+            type: Number,
+            default: 0,
+        },
+
+        completedAuctions: {
             type: Number,
             default: 0,
         },

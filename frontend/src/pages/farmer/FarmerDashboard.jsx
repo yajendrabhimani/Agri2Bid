@@ -1,3 +1,4 @@
+import logo from '@/assets/logo-white.png'
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -11,6 +12,8 @@ import {
     FaTimes,
 } from "react-icons/fa";
 import api from "../../api/axios";
+import EditAuctionModal from "./EditAuctionModel";
+import { useAuth } from "../../context/AuthContext";
 
 const money = (value) =>
     `₹${Number(value || 0).toLocaleString("en-IN")}`;
@@ -54,9 +57,9 @@ const getAuctionStatus = (auction) => {
 };
 
 const statusStyles = {
-    Active: "bg-[#b9f6c8] text-[#2e7d32]",
-    Closed: "bg-[#f5a9a9] text-[#8a1c1c]",
-    Cancelled: "bg-gray-200 text-gray-700",
+    Active: "bg-[#b9f6c8] text-[#2e7d32] rounded-full",
+    Closed: "bg-[#f5a9a9] text-[#8a1c1c] rounded-full",
+    Cancelled: "bg-gray-200 text-gray-700 rounded-full",
 };
 
 
@@ -73,9 +76,22 @@ const FarmerDashboard = () => {
     const [error, setError] = useState("");
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
-    const fetchDashboard = async () => {
+    const { logout } = useAuth();
+    const [editingAuction, setEditingAuction] = useState(null);
+    const [notice, setNotice] = useState("");
+
+    const [activeTab, setActiveTab] = useState("active");
+
+    useEffect(() => {
+        if (!notice) return;
+        const id = setTimeout(() => setNotice(""), 4000);
+        return () => clearTimeout(id);
+    }, [notice]);
+
+
+    const fetchDashboard = async ({ silent = false } = {}) => {
         try {
-            setLoading(true);
+            if (!silent) setLoading(true);
             setError("");
             const [statsResponse, auctionsResponse] = await Promise.all([
                 api.get("/auction/farmer/dashboard/stats"),
@@ -91,6 +107,7 @@ const FarmerDashboard = () => {
             // Get dashboard statistics
             const dashboard = statsResponse.data.dashboard || {};
 
+            console.log("dashboard", dashboard)
             setStats({
                 activeAuctions: dashboard.activeAuctions ?? 0,
                 completedAuctions: dashboard.completedAuctions ?? 0,
@@ -120,7 +137,7 @@ const FarmerDashboard = () => {
         localStorage.removeItem("user");
         localStorage.removeItem("accessToken");
         localStorage.removeItem("refreshToken");
-        navigate("/");
+        navigate("/login");
     };
 
     const handleDelete = async (id) => {
@@ -134,6 +151,31 @@ const FarmerDashboard = () => {
             alert(err.response?.data?.message || "Unable to delete auction.");
         }
     };
+
+    const filteredAuctions = auctions.filter((auction) => {
+        const status = getAuctionStatus(auction);
+        return activeTab === "active"
+            ? status === "Active"
+            : status !== "Active"; // Closed + Cancelled
+    });
+
+    const tableHeaders = [
+        "Crop",
+        "Quantity",
+        "Farmer",
+        "My Latest Bid",
+        activeTab === "active" ? "Current Highest" : "Winning Price",
+        activeTab === "active" ? "Bid Status" : "Result",
+        activeTab === "active" ? "Ends On" : "Ended On",
+        "Action",
+    ];
+
+
+    const tabClass = (tab) =>
+        `rounded-md px-4 py-1.5 text-[13px] font-medium transition ${activeTab === tab
+            ? "bg-[#2c5f41] text-white"
+            : "bg-[#eeeceb] text-[#333] hover:bg-gray-300"
+        }`;
 
     const statsCards = [
         { title: "Active Auction", value: stats.activeAuctions },
@@ -161,9 +203,12 @@ const FarmerDashboard = () => {
                     }`}
             >
                 <div className="relative text-center">
-                    <h1 className="!text-4xl font-bold tracking-wider leading-[30px]">
-                        Agri2Bid
-                    </h1>
+                    <img
+                        src={logo}
+                        alt="Agri2Bid Logo"
+                        className="w-26 h-26 mx-auto object-contain"
+                    />
+
 
                     <button
                         onClick={() => setSidebarOpen(false)}
@@ -192,11 +237,11 @@ const FarmerDashboard = () => {
                         <FaPlus size={16} />
                         My Auction
                     </a> */}
-
+{/* 
                     <Link to="/farmer/history" className={navLink}>
                         <FaHistory size={17} />
                         History
-                    </Link>
+                    </Link> */}
 
                     <button
                         onClick={handleLogout}
@@ -259,8 +304,30 @@ const FarmerDashboard = () => {
                             <FaPlus size={11} />
                             Add Auction
                         </Link>
+
+
+                    </div>
+                    <div className="mb-3 flex items-center gap-2">
+                        <button
+                            onClick={() => setActiveTab("active")}
+                            className={tabClass("active")}
+                        >
+                            Active Auctions
+                        </button>
+
+                        <button
+                            onClick={() => setActiveTab("closed")}
+                            className={tabClass("closed")}
+                        >
+                            Closed Auctions
+                        </button>
                     </div>
 
+                    {notice && (
+                        <div role="status" className="mb-3 rounded-md bg-[#b9f6c8] px-3 py-2 text-sm text-[#1f5130]">
+                            {notice}
+                        </div>
+                    )}
                     {loading && (
                         <div className="p-12 text-center text-[#2c5f41]">
                             Loading your auctions...
@@ -294,7 +361,20 @@ const FarmerDashboard = () => {
                         </div>
                     )}
 
-                    {!loading && !error && auctions.length > 0 && (
+                    {!loading && !error && auctions.length > 0 && filteredAuctions.length === 0 && (
+                        <div className="p-12 text-center">
+                            <h4 className="font-bold text-gray-800">
+                                {activeTab === "active" ? "No active auctions" : "No closed auctions"}
+                            </h4>
+                            <p className="mt-1 text-sm text-gray-500">
+                                {activeTab === "active"
+                                    ? "Your running auctions will appear here."
+                                    : "Auctions that have ended will appear here."}
+                            </p>
+                        </div>
+                    )}
+
+                    {!loading && !error && filteredAuctions.length > 0 && (
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[800px] border-b-2 border-[#2c5f41] text-[13px]">
                                 <thead className="bg-[#2c5f41] text-white">
@@ -312,7 +392,7 @@ const FarmerDashboard = () => {
                                 <tbody>
 
 
-                                    {auctions.map((auction, index) => {
+                                    {filteredAuctions.map((auction, index) => {
                                         const status = getAuctionStatus(auction);
 
                                         return (
@@ -350,23 +430,39 @@ const FarmerDashboard = () => {
                                                 <td className="px-4">
                                                     {status === "Active" ? (
                                                         <div className="flex items-center justify-center gap-1">
-                                                            {/* <Link
-                                                                to={`/farmer/edit-auction/${auction._id}`}
-                                                                className="rounded bg-[#fdf2a0] px-2.5 py-1 text-[13px] text-black"
-                                                            >
-                                                                Edit
-                                                            </Link> */}
+                                                            {auction.currentBid?.highestBid != null ? (
+                                                                <button
+                                                                    disabled
+                                                                    title="Auctions can't be edited after bidding has started"
+                                                                    className="cursor-not-allowed rounded bg-gray-200 px-2.5 py-1 text-[13px] text-gray-400 "
+                                                                >
+                                                                    Edit
+                                                                </button>
+                                                            ) : (
+                                                                <button
+                                                                    onClick={() => setEditingAuction(auction)}
+                                                                    className="rounded bg-[#fdf2a0] px-2.5 py-1 text-[13px] text-black cursor-pointer hover:bg-yellow-200"
+                                                                >
+                                                                    Edit
+                                                                </button>
+                                                            )}
                                                             <button
                                                                 onClick={() => handleDelete(auction._id)}
-                                                                className="rounded bg-[#f7a8a8] px-2.5 py-1 text-[13px] text-[#7a1515]"
+                                                                className="rounded bg-[#f7a8a8] px-2.5 py-1 text-[13px] text-[#7a1515] cursor-pointer hover:bg-red-400"
                                                             >
                                                                 Delete
                                                             </button>
+                                                            <Link
+                                                                to={`/auction/${auction._id}`}
+                                                                className="inline-block rounded bg-[#b9f6c8] px-3 py-1 text-[13px] text-black hover:bg-green-300"
+                                                            >
+                                                                View
+                                                            </Link>
                                                         </div>
                                                     ) : (
                                                         <Link
                                                             to={`/auction/${auction._id}`}
-                                                            className="inline-block rounded bg-[#b9f6c8] px-3 py-1 text-[13px] text-black"
+                                                            className="inline-block rounded bg-[#b9f6c8] px-3 py-1 text-[13px] text-black hover:bg-green-300"
                                                         >
                                                             View
                                                         </Link>
@@ -381,6 +477,17 @@ const FarmerDashboard = () => {
                     )}
                 </section>
             </main>
+            {editingAuction && (
+                <EditAuctionModal
+                    auction={editingAuction}
+                    onClose={() => setEditingAuction(null)}
+                    onSaved={(message) => {
+                        setEditingAuction(null);
+                        setNotice(message);
+                        fetchDashboard({ silent: true });
+                    }}
+                />
+            )}
         </div>
     );
 };

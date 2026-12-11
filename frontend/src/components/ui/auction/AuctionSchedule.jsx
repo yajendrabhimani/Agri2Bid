@@ -3,11 +3,11 @@ import DatePicker from 'react-datepicker'
 import { CalendarDays, Clock } from 'lucide-react'
 import 'react-datepicker/dist/react-datepicker.css'
 
-const AuctionSchedule = ({ form, onDateChange, onTimeChange, minDate, maxDate}) => {
+const AuctionSchedule = ({ form, onDateChange, onTimeChange, minDate, maxDate }) => {
   const selectedTime = (() => {
     if (!form.auctionEndTime) {
-        return null
-    } 
+      return null
+    }
 
     const [hours, minutes] = form.auctionEndTime.split(':')
     const date = new Date()
@@ -15,7 +15,7 @@ const AuctionSchedule = ({ form, onDateChange, onTimeChange, minDate, maxDate}) 
     return date
   })()
 
-  const selectedDate = form.auctionEndDate ? new Date(`${form.auctionEndDate}T12:00:00`): null
+  const selectedDate = form.auctionEndDate ? new Date(`${form.auctionEndDate}T12:00:00`) : null
 
   return (
     <section className="space-y-4">
@@ -70,6 +70,7 @@ const AuctionSchedule = ({ form, onDateChange, onTimeChange, minDate, maxDate}) 
               dateFormat="h:mm aa"
               placeholderText="Select auction end time"
               className="w-full rounded-md border border-slate-300 bg-white px-3 py-3 pr-10"
+              calendarClassName="agri-time-picker"
               required
               showPopperArrow={false}
             />

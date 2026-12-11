@@ -59,6 +59,12 @@ const AuctionCard = ({
 }) => {
     const minimumBid = auction.highestBid ?? auction.startingPrice;
 
+    const hasBids = auction.highestBid != null;
+
+    const displayedBid = hasBids
+        ? auction.highestBid
+        : auction.startingPrice;
+
     const msLeft =
         new Date(auction.auctionEndTime).getTime() - now;
 
@@ -134,14 +140,13 @@ const AuctionCard = ({
                 <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-gray-200 px-4 py-3">
                     <div>
                         <p className="text-xs font-semibold text-gray-500">
-                            {auction.highestBid != null
-                                ? "Current Bid:"
-                                : "Starting Bid:"}
+                            {hasBids ? "Current Bid:" : "Starting Bid:"}
                         </p>
 
                         <p className="mt-1 text-lg font-bold text-green-700">
-                            ₹{Number(minimumBid).toLocaleString("en-IN")}
+                            ₹{Number(displayedBid).toLocaleString("en-IN")}
                         </p>
+
                     </div>
 
                     <div className="text-right">

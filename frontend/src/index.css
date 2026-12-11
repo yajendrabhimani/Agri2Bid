@@ -7,12 +7,15 @@
 @custom-variant dark (&:is(.dark *));
 
 html {
-  scrollbar-width: none;      /* Firefox */
-  -ms-overflow-style: none;   /* old Edge */
+  scrollbar-width: none;
+  /* Firefox */
+  -ms-overflow-style: none;
+  /* old Edge */
 }
 
 html::-webkit-scrollbar {
-  display: none;              /* Chrome, Edge, Safari */
+  display: none;
+  /* Chrome, Edge, Safari */
 }
 
 @theme {
@@ -22,27 +25,39 @@ html::-webkit-scrollbar {
 
 /* Custom scrollbar */
 .custom-scrollbar::-webkit-scrollbar {
-    width: 2px;
+  width: 2px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
-    background: #e8f0e9;
-    border-radius: 5px;
+  background: #e8f0e9;
+  border-radius: 5px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #2c5f41;
-    border-radius: 5px;
+  background: #2c5f41;
+  border-radius: 5px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #1e462e;
+  background: #1e462e;
 }
 
 /* Firefox */
 .custom-scrollbar {
-    scrollbar-width: thin;
-    scrollbar-color: #2c5f41 #e8f0e9;
+  scrollbar-width: thin;
+  scrollbar-color: #2c5f41 #e8f0e9;
+}
+
+.agri-time-picker .react-datepicker__time-list {
+  scrollbar-width: none;
+  /* Firefox */
+  -ms-overflow-style: none;
+  /* old Edge / IE */
+}
+
+.agri-time-picker .react-datepicker__time-list::-webkit-scrollbar {
+  display: none;
+  /* Chrome, Safari, new Edge */
 }
 
 :root {
@@ -184,20 +199,24 @@ h1 {
   font-size: 56px;
   letter-spacing: -1.68px;
   margin: 32px 0;
+
   @media (max-width: 1024px) {
     font-size: 36px;
     margin: 20px 0;
   }
 }
+
 h2 {
   font-size: 24px;
   line-height: 118%;
   letter-spacing: -0.24px;
   margin: 0 0 8px;
+
   @media (max-width: 1024px) {
     font-size: 20px;
   }
 }
+
 p {
   margin: 0;
 }
@@ -296,8 +315,14 @@ code {
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;}
+    @apply border-border outline-ring/50;
+  }
+
   body {
-    @apply bg-background text-foreground;}
+    @apply bg-background text-foreground;
+  }
+
   html {
-    @apply font-sans;}}
+    @apply font-sans;
+  }
+}

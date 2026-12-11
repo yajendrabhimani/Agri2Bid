@@ -14,10 +14,7 @@ export const startAuctionCron = () => {
             });
 
             for (const auction of expiredAuctions) {
-                const bidHistory = await Bid.findOne({
-                    auction: auction._id,
-                });
-
+                const bidHistory = await Bid.findOne({ auction: auction._id });
                 const highestBid = bidHistory?.bids?.[0];
 
                 if (highestBid) {

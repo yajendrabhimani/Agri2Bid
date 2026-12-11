@@ -365,11 +365,46 @@ export const searchAuctions = async (req, res) => {
     filter.category = category;
   }
 
+
   const auctions = await Auction.find(filter)
     .populate("farmer", "name")
     .sort(sortOption)
     .skip(skip)
     .limit(perPage);
+
+  // Get auction IDs
+  const auctionIds = auctions.map((auction) => auction._id);
+
+  // Fetch bids for these auctions
+  const bidDocuments = await Bid.find({
+    auction: { $in: auctionIds },
+  }).select("auction bids totalBids");
+
+  // Create a map of highest bids
+  const bidMap = new Map();
+
+  for (const bidDocument of bidDocuments) {
+    const highestBid = bidDocument.bids[0];
+
+    bidMap.set(bidDocument.auction.toString(), {
+      highestBid: highestBid?.amount ?? null,
+      recentBids: bidDocument.bids,
+      bidCount: bidDocument.totalBids,
+    });
+  }
+
+  // Attach bid information to auctions
+  const auctionsWithHighestBid = auctions.map((auction) => ({
+    ...auction.toObject(),
+    ...(
+      bidMap.get(auction._id.toString()) ?? {
+        highestBid: null,
+        recentBids: [],
+        bidCount: 0,
+      }
+    ),
+  }));
+
 
   const totalAuctions = await Auction.countDocuments(filter);
   const totalPages = Math.ceil(totalAuctions / perPage);
@@ -382,7 +417,7 @@ export const searchAuctions = async (req, res) => {
     perPage,
     hasNextPage: currentPage < totalPages,
     hasPrevPage: currentPage > 1,
-    auctions,
+    auctions: auctionsWithHighestBid,
   });
 };
 
@@ -447,133 +482,58 @@ export const getAuctionById = async (req, res) => {
 
 // Farmer dashboard
 
-
 // export const getFarmerDashboardStats = async (req, res) => {
 //   try {
 //     const farmerId = req.user.userId;
 //     const now = new Date();
 
-//     // 1. Total auctions
-//     const totalAuctions = await Auction.countDocuments({
+//     const baseFilter = {
 //       farmer: farmerId,
 //       isDeleted: { $ne: true },
-//     });
+//     };
 
-//     const totalAuctionsList = await Auction.find({
-//       farmer: farmerId,
-//       isDeleted: { $ne: true },
-//     })
-//       .sort({ createdAt: -1 })
-//       .limit(5);
-
-//     // 2. Active auctions
-//     const activeFilter = {
-//       farmer: farmerId,
+//     // Active auctions
+//     const activeAuctions = await Auction.countDocuments({
+//       ...baseFilter,
 //       status: "active",
 //       auctionEndTime: { $gt: now },
-//       isDeleted: { $ne: true },
-//     };
+//     });
 
-//     const activeAuctions = await Auction.countDocuments(activeFilter);
 
-//     const activeAuctionsList = await Auction.find(activeFilter)
-//       .sort({ auctionEndTime: 1 })
-//       .limit(5);
-
-//     // 3. Completed auctions
-//     const completedFilter = {
+//     const completedAuctions = await Auction.find({
 //       farmer: farmerId,
-//       isDeleted: { $ne: true },
-//       $or: [
-//         { status: "closed" },
-//         {
-//           status: "active",
-//           auctionEndTime: { $lte: now },
-//         },
-//       ],
-//     };
+//       status: "sold",
+//       isDeleted: {$ne: true}
+//     }).select("completedAuctions")
 
-//     const completedAuctions = await Auction.countDocuments(
-//       completedFilter
-//     );
 
-//     const completedAuctionsList = await Auction.find(completedFilter)
-//       .sort({ auctionEndTime: -1 })
-//       .limit(5);
-
-//     // 4. Sold auctions
-//     const soldFilter = {
+//     const soldAuctions = await Auction.find({
 //       farmer: farmerId,
 //       status: "sold",
 //       isDeleted: { $ne: true },
-//     };
+//     }).select("winningBid");
 
-//     const soldAuctions = await Auction.countDocuments(soldFilter);
-
-//     const soldAuctionsList = await Auction.find(soldFilter)
-//       .sort({ updatedAt: -1 })
-//       .limit(5);
-
-//     // 5. Get IDs of non-deleted farmer auctions
-//     const farmerAuctions = await Auction.find({
-//       farmer: farmerId,
-//       isDeleted: { $ne: true },
-//     }).select("_id");
-
-//     const auctionIds = farmerAuctions.map(
-//       (auction) => auction._id
+//     const totalIncome = soldAuctions.reduce(
+//       (total, auction) => total + (auction.winningBid || 0),
+//       0
 //     );
 
-//     // 6. Calculate total bids received
-//     const bidStats = await Bid.aggregate([
-//       {
-//         $match: {
-//           auction: { $in: auctionIds },
-//         },
-//       },
-//       {
-//         $group: {
-//           _id: null,
-//           totalBids: { $sum: "$totalBids" },
-//         },
-//       },
-//     ]);
 
-//     const totalBids = bidStats.length > 0
-//       ? bidStats[0].totalBids
-//       : 0;
-
-//     // 7. Get latest 10 bids received
-//     const totalBidsList = await BidHistory.find({
-//       auction: { $in: auctionIds },
-//     })
-//       .populate("buyer", "name email")
-//       .populate("auction", "cropName category")
-//       .sort({ createdAt: -1 })
-//       .limit(10);
-
-//     // 8. Send response
 //     return res.status(200).json({
 //       success: true,
 //       dashboard: {
-//         totalAuctions,
 //         activeAuctions,
 //         completedAuctions,
-//         soldAuctions,
-//         totalBids,
-//         totalAuctionsList,
-//         activeAuctionsList,
-//         completedAuctionsList,
-//         soldAuctionsList,
-//         totalBidsList,
+//         totalIncome,
 //       },
 //     });
 
 //   } catch (error) {
-//     console.log("Farmer dashboard error:", error);
+//     console.error("Farmer dashboard stats error:", error);
 //     throw error;
 //   }
 // };
+
 
 
 export const getFarmerDashboardStats = async (req, res) => {
@@ -586,66 +546,34 @@ export const getFarmerDashboardStats = async (req, res) => {
       isDeleted: { $ne: true },
     };
 
-    // Active auctions
-    const activeAuctions = await Auction.countDocuments({
-      ...baseFilter,
-      status: "active",
-      auctionEndTime: { $gt: now },
-    });
+    const [activeAuctions, completedAuctions, soldAuctions] = await Promise.all([
+      Auction.countDocuments({
+        ...baseFilter,
+        status: "active",
+        auctionEndTime: { $gt: now },
+      }),
 
-    // Completed auctions (excluding sold auctions)
-    const completedAuctions = await Auction.countDocuments({
-      ...baseFilter,
-      $or: [
-        { status: "closed" },
-        {
-          status: "active",
-          auctionEndTime: { $lte: now },
-        },
-      ],
-    });
+      // completed = sold to a winner
+      Auction.countDocuments({ ...baseFilter, status: "sold" }),
 
-    // Total income from sold auctions
-    const incomeResult = await Auction.aggregate([
-      {
-        $match: {
-          farmer: farmerId,
-          status: "sold",
-          isDeleted: { $ne: true },
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          totalIncome: { $sum: "$winningBid" },
-        },
-      },
+      Auction.find({ ...baseFilter, status: "sold" }).select("winningBid"),
     ]);
-
-    const soldAuctions = await Auction.find({
-      farmer: farmerId,
-      status: "sold",
-      isDeleted: { $ne: true },
-    }).select("winningBid");
 
     const totalIncome = soldAuctions.reduce(
       (total, auction) => total + (auction.winningBid || 0),
       0
     );
 
-
     return res.status(200).json({
       success: true,
-      dashboard: {
-        activeAuctions,
-        completedAuctions,
-        totalIncome,
-      },
+      dashboard: { activeAuctions, completedAuctions, totalIncome },
     });
-
   } catch (error) {
     console.error("Farmer dashboard stats error:", error);
-    throw error;
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load dashboard stats.",
+    });
   }
 };
 
@@ -867,10 +795,90 @@ export const getViewAuction = async (req, res) => {
 
 
 
+// controller/auction.controller.js  ->  replace your updateAuction function with this one.
+// Your rules are unchanged (own auction, still active, no bids yet).
+// New: every field is checked before it is saved, and bad data returns a clear 400.
+
+const EDITABLE_FIELDS = [
+  "cropName", "category", "variety", "description", "quantity", "unit",
+  "startingPrice", "location", "harvestDate", "auctionEndTime",
+];
+
+const LABELS = {
+  cropName: "Crop name", category: "Category", quantity: "Quantity", unit: "Unit",
+  startingPrice: "Starting price", location: "Location",
+  harvestDate: "Harvest date", auctionEndTime: "Auction end time",
+};
+
+// checks the incoming fields and returns clean values (or throws a 400)
+const cleanUpdates = (body) => {
+  const updates = {};
+  const fail = (message) => { throw createError(400, message); };
+
+  for (const field of EDITABLE_FIELDS) {
+    const value = body[field];
+    if (value === undefined) continue;
+
+    switch (field) {
+      case "cropName": {
+        const text = String(value).trim();
+        if (text.length < 2 || text.length > 60) fail("Crop name must be 2 to 60 characters");
+        updates.cropName = text;
+        break;
+      }
+      case "category":
+      case "unit":
+      case "location": {
+        const text = String(value).trim();
+        if (!text) fail(`${LABELS[field]} is required`);
+        updates[field] = text;
+        break;
+      }
+      case "variety": {
+        updates.variety = String(value).trim();
+        break;
+      }
+      case "description": {
+        const text = String(value).trim();
+        if (text.length > 1000) fail("Description must be 1000 characters or fewer");
+        updates.description = text;
+        break;
+      }
+      case "quantity":
+      case "startingPrice": {
+        const number = Number(value);
+        if (!Number.isFinite(number) || number <= 0) fail(`${LABELS[field]} must be a number greater than 0`);
+        updates[field] = number;
+        break;
+      }
+      case "harvestDate": {
+        if (value === "" || value === null) break; // empty = leave it as it is
+        if (Number.isNaN(new Date(value).getTime())) fail("Harvest date is not a valid date");
+        updates.harvestDate = value;
+        break;
+      }
+      case "auctionEndTime": {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) fail("Auction end time is not a valid date");
+        if (date.getTime() <= Date.now()) fail("Auction end time must be in the future");
+        updates.auctionEndTime = date;
+        break;
+      }
+    }
+  }
+
+  if (Object.keys(updates).length === 0) fail("No changes were provided");
+
+  return updates;
+};
+
 export const updateAuction = async (req, res) => {
   try {
     const farmerId = req.user.userId;
     const { auctionId } = req.params;
+
+    // NEW: validate the input first (no database work for bad requests)
+    const updates = cleanUpdates(req.body ?? {});
 
     // Find auction owned by the logged-in farmer
     const auction = await Auction.findOne({
@@ -884,47 +892,18 @@ export const updateAuction = async (req, res) => {
     }
 
     // Check whether auction is still active
-    if (
-      auction.status !== "active" ||
-      auction.auctionEndTime <= new Date()
-    ) {
+    if (auction.status !== "active" || auction.auctionEndTime <= new Date()) {
       throw createError(400, "Only active auctions can be edited");
     }
 
     // Check whether any bids have been placed
-    const existingBids = await Bid.findOne({
-      auction: auctionId,
-    });
+    const existingBids = await Bid.findOne({ auction: auctionId });
 
     if (existingBids && existingBids.totalBids > 0) {
-      throw createError(
-        400,
-        "Auction cannot be edited after bidding has started"
-      );
+      throw createError(400, "Auction cannot be edited after bidding has started");
     }
 
-    // Allowed fields for updating
-    const allowedFields = [
-      "cropName",
-      "category",
-      "variety",
-      "description",
-      "quantity",
-      "unit",
-      "startingPrice",
-      "location",
-      "harvestDate",
-      "auctionEndTime",
-    ];
-
-    // Update only allowed fields
-    for (const field of allowedFields) {
-      if (req.body[field] !== undefined) {
-        auction[field] = req.body[field];
-      }
-    }
-
-    // Save updated auction
+    auction.set(updates);
     await auction.save();
 
     return res.status(200).json({
@@ -932,12 +911,17 @@ export const updateAuction = async (req, res) => {
       message: "Auction updated successfully",
       auction,
     });
-
   } catch (error) {
     console.error("Update auction error:", error);
 
     if (error.name === "CastError") {
       throw createError(400, "Invalid auction ID");
+    }
+
+    // NEW: a schema rule failed (e.g. a category that isn't allowed)
+    if (error.name === "ValidationError") {
+      const first = Object.values(error.errors)[0];
+      throw createError(400, first?.message || "Some of the details are not valid");
     }
 
     throw error;

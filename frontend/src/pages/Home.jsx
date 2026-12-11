@@ -705,7 +705,10 @@ const Home = () => {
                                 </Link> */}
 
                                 <button
-                                    onClick={logout}
+                                    onClick={() => {
+                                        logout(),
+                                        navigate("/login")
+                                    }}
                                     className={`rounded-full bg-[#2c5f41] px-5 py-1.5 text-lg font-semibold text-white transition hover:bg-[#173223] ${focusRing}`}
                                 >
                                     Logout
@@ -793,7 +796,7 @@ const Home = () => {
 
                     <p
                         style={{ "--d": "120ms" }}
-                        className="hero-in mx-auto mt-6 max-w-2xl text-xl leading-relaxed text-white/75"
+                        className="hero-in mx-auto mt-6 max-w-5xl text-xl leading-relaxed text-white/75"
                     >
                         {t.hero_desc}
                     </p>

@@ -24,8 +24,8 @@ const AdminLayout = ({ actions, children }) => {
                         <div className="flex items-center gap-3">
                             <img src={logo} alt="Agri2Bid" onClick={() => navigate("/")} className="h-17 w-17 object-contain hover:cursor-pointer" />
                             <div className="leading-tight">
-                                <p className="text-sm font-bold text-green-900">Agri2Bid</p>
-                                <p className="text-xs text-gray-500">Admin panel</p>
+                                {/* <p className="text-sm font-bold text-green-900">Agri2Bid</p> */}
+                                {/* <p className="text-xs text-gray-500">Admin panel</p> */}
                             </div>
                         </div>
 
